@@ -143,3 +143,26 @@ DOM.
 change) clears history; `reset(seed)` is undoable, `load` is not. Adding a new
 board action means adding it to `CircuitAction` and the reducer first, then the
 store.
+
+---
+
+## D-07 — Learning content is derived from each level's truth table
+
+**Status:** accepted (2026-12-10)
+
+Objectives, principles, misconceptions, hints and reflections are not
+hand-authored per level. `src/engine/learning.ts` reduces a level's test cases
+to a signature (expected outputs in binary-counting order) and maps it to one
+of 20 concepts (`and`, `implication`, `majority`, `parity-odd`, `mux`, …). The
+*i18n* table then supplies the wording for that concept in both languages.
+
+**Why:** 78 hand-written packets would drift from the data the moment a truth
+table changed, and the drift would be silent. Deriving the concept from the
+test cases makes the learning text a function of the level definition, so it
+cannot describe a function the level no longer asks for.
+
+**Consequences:** a level whose signature is not in the table falls back to
+`custom` ("follow the table row by row") rather than guessing. Hint stage 2
+picks the first failing case, or the output-1 row with the fewest high inputs
+when no run has failed yet. `i18n.test.ts` asserts every level's packet keys
+exist in both languages, so adding a concept without its strings fails CI.

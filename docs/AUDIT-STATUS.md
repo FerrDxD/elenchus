@@ -12,7 +12,7 @@ Status yang dipakai:
   dihasilkan dari repo ini.
 - **open** — belum dikerjakan.
 
-Terakhir diperbarui: 2026-12-10 (gelombang pertama: M0 → M1 → M2).
+Terakhir diperbarui: 2026-12-10 (gelombang pertama: M0 → M1 → M2; M3 loop belajar).
 
 ## Ringkasan
 
@@ -25,7 +25,7 @@ Terakhir diperbarui: 2026-12-10 (gelombang pertama: M0 → M1 → M2).
 | F-05 hapus kabel & undo/redo tidak ada | **fixed** | Kabel bisa dipilih/dihapus, undo/redo + reset, test reducer |
 | F-06 tidak ada test aplikasi | **fixed** | 80 kasus di 8 berkas (`vitest` dev-only, termasuk 18 kasus gerbang kontras di `src/theme.test.ts`), CI `.github/workflows/ci.yml` |
 | F-07 aksesibilitas papan | **partial** | Fokus, `role`, `aria-pressed`, keyboard, hit band 24px; audit AT runtime belum |
-| F-08 umpan balik belajar dangkal | **partial** | Kasus gagal + nilai harapan/aktual ditampilkan; hint berjenjang belum |
+| F-08 umpan balik belajar dangkal | **fixed** (evaluasi pemain terbuka) | Objective per level, tabel semua kasus (harapan vs hasil), hint 3 tahap, miskonsepsi, refleksi, mode latihan — lihat catatan M3 di bawah |
 | F-09 dokumentasi tidak konsisten | **fixed** | 78 level di README/ARCHITECTURE, versi 0.1.0 di `SECURITY.md` |
 | S-01 permukaan data kecil | **open** (dijaga) | Tanpa akun/analytics; privacy notice belum ada |
 | S-02 kelulusan client-side | **open** (bersyarat) | Tidak ada reward/ranking, jadi dampak tetap lokal |
@@ -80,12 +80,34 @@ Belum: pengukuran kontras warna, uji screen reader nyata, dan urutan fokus yang
 panjang di papan besar. `docs/QUALITY-BAR.md` menyatakan ini eksplisit sebagai
 kerja M5, jadi jangan klaim AA sebelum ada hasil audit.
 
-### F-08 — umpan balik
+### F-08 — umpan balik (M3 selesai 2026-12-10)
 
-`ResultPanel` sekarang membedakan `invalid` (kode alasan yang bisa
-diterjemahkan), `incorrect` (indeks kasus gagal + nilai harapan vs aktual), dan
-`passed` (komponen terpakai + kedalaman vs par). Hint berjenjang, penjelasan
-konsep, dan refleksi akhir level belum ada.
+`ResultPanel` membedakan `invalid` (kode alasan yang bisa diterjemahkan),
+`incorrect`, dan `passed` (komponen terpakai + kedalaman vs par, dengan
+penjelasan metrik). M3 menambahkan loop belajar lengkapnya:
+
+- **Objective + konsep per level** (`src/engine/learning.ts`): fungsi yang
+  diminta level diidentifikasi dari tanda tangan tabel kebenarannya (20
+  konsep: gerbang dasar, implikasi, mayoritas, paritas, mux, gerbang
+  tergerbang), lalu paket belajarnya — prinsip, miskonsepsi umum, bukti
+  belajar yang diharapkan — diambil dari tabel konsep. Tidak ada konten
+  yang ditulis per level; ubah test case level dan paketnya ikut berubah.
+- **Feedback per kasus**: hasil `incorrect` menampilkan tabel semua kasus
+  (input, harapan, hasil, ✓/✗) dan menandai baris yang gagal.
+- **Hint bertahap** (`LearningPanel`, dibuka satu per satu): 1) prinsip
+  konsep, 2) kasus pembeda untuk dilacak (kasus gagal bila ada, jika tidak
+  baris output-1 dengan input tinggi paling sedikit — batas antara fungsi
+  target dan jalan pintas), 3) petunjuk struktur dalam batas par level.
+  Jawaban penuh tidak pernah ditampilkan.
+- **Miskonsepsi** ditampilkan setelah percobaan gagal.
+- **Refleksi** setelah lulus, plus mode latihan tanpa penalti: hasil lulus
+  dalam mode latihan tidak menulis progres (terverifikasi di browser:
+  `t_and` lulus dalam latihan, tetap `Pending`, storage tanpa `t_and`).
+
+Yang masih terbuka dari kriteria keluar M3: evaluasi nyata bahwa pemain bisa
+menjelaskan strateginya butuh pengujian pemain, bukan test otomatis. Test
+`learning.test.ts` (31 kasus) + `i18n.test.ts` menjaga kelengkapan paket untuk
+ke-78 level di kedua bahasa.
 
 ### S-04 — dependency
 

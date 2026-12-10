@@ -27,10 +27,11 @@ A change is done when **all** of these hold:
 | Metric | Value |
 |---|---|
 | Levels | 78 (Tutorial 8, Gerbang Dasar 50, Kombinasi Logika 20) |
-| Unit tests | 80 cases across 8 files (engine 34 = graph 16 + simulator 9 + validator 9, catalog 2, storage 11, reducer 10, i18n 5, theme 18 = 2 plain + 16 parameterised contrast pairs) |
+| Unit tests | 114 cases across 9 files (engine 65 = graph 16 + simulator 9 + validator 9 + learning 31, catalog 2, storage 11, reducer 10, i18n 8, theme 18 = 2 plain + 16 parameterised contrast pairs) |
 | Type check | 0 errors, 0 warnings |
-| JS bundle | 137 kB raw / ~32 kB gzip |
-| CSS bundle | 67 kB raw / ~12 kB gzip |
+| JS bundle | 157 kB raw / ~38 kB gzip |
+| CSS bundle | 68 kB raw / ~12 kB gzip |
+| Learning content | Every level derives its objective, principle, misconception, hint ladder and reflection from its own truth table (`src/engine/learning.ts`); the i18n test fails if any level lacks a packet in either language |
 | Runtime network calls | none (fully client-side; only static assets) |
 
 Re-measure with `npm run build` — Vite prints the sizes — and `npm test`.
