@@ -1,8 +1,9 @@
 <script lang="ts">
-  let { start, end, active = false } = $props<{
+  let { start, end, active = false, selected = false } = $props<{
     start: { x: number; y: number };
     end: { x: number; y: number };
     active?: boolean;
+    selected?: boolean;
   }>();
 
   // Draw orthogonal paths if possible
@@ -13,8 +14,8 @@
 <path 
   {d}
   fill="none" 
-  stroke="var(--signal-off)" 
-  stroke-width="4" 
+  stroke={selected ? 'var(--color-accent)' : 'var(--signal-off)'} 
+  stroke-width={selected ? 6 : 4} 
   stroke-linejoin="round"
 />
 
@@ -22,7 +23,7 @@
 <path 
   {d}
   fill="none" 
-  stroke={active ? "var(--signal-on)" : "rgba(14, 165, 233, 0.2)"} 
+  stroke={active ? "var(--signal-on)" : selected ? 'var(--color-accent)' : "rgba(14, 165, 233, 0.2)"} 
   stroke-width="2" 
   stroke-linejoin="round"
   class={active ? "glow-effect-strong" : ""}

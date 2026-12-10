@@ -7,13 +7,21 @@
   import { createCircuitStore } from './lib/circuit.svelte';
   import { validateCircuit } from './engine/validator';
   import { progressStore } from './lib/progress.svelte';
-  import type { ComponentType, SimulationResult } from './engine/types';
+  import type { ComponentType, GridPosition, Level, SimulationResult } from './engine/types';
+  import type { NodeSeed } from './lib/circuit-state';
 
   import { initLanguage, t } from './lib/i18n';
 
   let currentLevelId = $state<string | null>(null);
   let selectedComponent = $state<ComponentType | null>(null);
   let simulationResult = $state<SimulationResult | null>(null);
+  let progressNotice = $state<string | null>(
+    progressStore.loadStatus === 'recovered'
+      ? 'progress.recovered'
+      : progressStore.loadStatus === 'reset'
+        ? 'progress.reset'
+        : null,
+  );
 
   const circuitStore = createCircuitStore();
 
@@ -27,23 +35,70 @@
     initLanguage();
   });
 
+  function seedFor(lvl: Level): NodeSeed[] {
+    return [
+      ...lvl.inputs.map((input) => ({
+        component: 'INPUT' as ComponentType,
+        position: input.position,
+        ioId: input.id,
+      })),
+      ...lvl.outputs.map((output) => ({
+        component: 'OUTPUT' as ComponentType,
+        position: output.position,
+        ioId: output.id,
+      })),
+    ];
+  }
+
   function startLevel(id: string) {
     currentLevelId = id;
-    circuitStore.clear();
     simulationResult = null;
     selectedComponent = null;
     isProcessing = false;
 
     const lvl = levels.find(l => l.id === id);
-    if (lvl) {
-      // Setup fixed inputs and outputs
-      for (const input of lvl.inputs) {
-        circuitStore.addNode('INPUT', input.position, input.id);
-      }
-      for (const output of lvl.outputs) {
-        circuitStore.addNode('OUTPUT', output.position, output.id);
-      }
-    }
+    circuitStore.load(lvl ? seedFor(lvl) : []);
+  }
+
+  function handleNodeAdd(type: ComponentType, position: GridPosition) {
+    circuitStore.addNode(type, position);
+    simulationResult = null;
+  }
+
+  function handleNodeRemove(id: string) {
+    circuitStore.removeNode(id);
+    simulationResult = null;
+  }
+
+  function handleWireAdd(from: string, to: string, path: GridPosition[]) {
+    circuitStore.addWire(from, to, path);
+    simulationResult = null;
+  }
+
+  function handleWireRemove(id: string) {
+    circuitStore.removeWire(id);
+    simulationResult = null;
+  }
+
+  function deleteSelectedWire() {
+    if (!circuitStore.selectedWireId) return;
+    handleWireRemove(circuitStore.selectedWireId);
+  }
+
+  function undo() {
+    circuitStore.undo();
+    simulationResult = null;
+  }
+
+  function redo() {
+    circuitStore.redo();
+    simulationResult = null;
+  }
+
+  function resetCircuit() {
+    if (!level) return;
+    circuitStore.reset(seedFor(level));
+    simulationResult = null;
   }
 
   function handleRun() {
@@ -56,8 +111,8 @@
     // Simulate system verification delay (600ms)
     setTimeout(() => {
       simulationResult = validateCircuit(circuitStore.getCircuit(), level!);
-      if (simulationResult.passed) {
-        progressStore.completeLevel(level!.id, simulationResult.ticks);
+      if (simulationResult.status === 'passed') {
+        progressStore.completeLevel(level!.id, simulationResult.componentsUsed);
       }
       isProcessing = false;
     }, 600);
@@ -67,9 +122,49 @@
     if (isProcessing) return;
     currentLevelId = null;
   }
+
+  $effect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      const target = e.target as HTMLElement | null;
+      const inField =
+        target !== null &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
+      if (inField || !currentLevelId) return;
+
+      const modifier = e.ctrlKey || e.metaKey;
+      const key = e.key.toLowerCase();
+
+      if (modifier && key === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) redo();
+        else undo();
+      } else if (modifier && key === 'y') {
+        e.preventDefault();
+        redo();
+      } else if ((e.key === 'Delete' || e.key === 'Backspace') && circuitStore.selectedWireId) {
+        e.preventDefault();
+        deleteSelectedWire();
+      }
+    }
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
+
+  function dismissNotice() {
+    progressNotice = null;
+    progressStore.acknowledgeLoadStatus();
+  }
 </script>
 
 <main class="min-h-dvh text-[var(--color-foreground)] bg-[var(--color-background)] selection:bg-[var(--color-primary)] selection:text-white">
+  {#if progressNotice}
+    <div class="fixed top-4 left-1/2 -translate-x-1/2 z-[60] cyber-panel px-4 py-3 border-l-4 border-[var(--color-accent)] bg-[rgba(15,23,42,0.95)] backdrop-blur flex items-center gap-3 max-w-md" role="status">
+      <p class="text-xs font-mono text-[var(--color-foreground)]">{t(progressNotice as Parameters<typeof t>[0])}</p>
+      <button onclick={dismissNotice} class="cyber-button-alt px-2 py-1 text-[10px]" aria-label="Dismiss">✕</button>
+    </div>
+  {/if}
+
   {#if !currentLevelId || !level}
     <LevelSelect onSelectLevel={startLevel} />
   {:else}
@@ -88,7 +183,33 @@
             <span class="text-white hidden sm:inline">{t(`group.${level.group}` as any)}</span>
           </h1>
         </div>
-        <div class="flex shrink-0">
+
+        <div class="flex items-center gap-2 shrink-0">
+          <button
+            onclick={undo}
+            disabled={!circuitStore.canUndo}
+            class="cyber-button-alt px-3 py-1.5 text-xs font-bold disabled:opacity-30 disabled:cursor-not-allowed"
+            title="{t('ui.undo')} (Ctrl+Z)"
+            aria-label={t('ui.undo')}
+          >↶</button>
+          <button
+            onclick={redo}
+            disabled={!circuitStore.canRedo}
+            class="cyber-button-alt px-3 py-1.5 text-xs font-bold disabled:opacity-30 disabled:cursor-not-allowed"
+            title="{t('ui.redo')} (Ctrl+Shift+Z)"
+            aria-label={t('ui.redo')}
+          >↷</button>
+          <button
+            onclick={resetCircuit}
+            class="cyber-button-alt px-3 py-1.5 text-xs font-bold"
+            title="{t('ui.reset_circuit')}"
+          >{t('ui.reset_circuit')}</button>
+          {#if circuitStore.selectedWireId}
+            <button
+              onclick={deleteSelectedWire}
+              class="cyber-button-alt px-3 py-1.5 text-xs font-bold text-[var(--color-destructive)] border-[var(--color-destructive)]"
+            >{t('ui.delete_wire')}</button>
+          {/if}
           <button 
             onclick={handleRun}
             class="cyber-button px-5 md:px-8 py-2 md:py-2 text-[var(--color-on-primary)] shadow-[0_0_15px_rgba(236,72,153,0.4)] text-xs md:text-sm font-black"
@@ -175,9 +296,13 @@
               nodes={circuitStore.nodes}
               wires={circuitStore.wires}
               selectedComponent={selectedComponent}
-              onNodeAdd={circuitStore.addNode}
-              onNodeRemove={circuitStore.removeNode}
-              onWireAdd={circuitStore.addWire}
+              selectedWireId={circuitStore.selectedWireId}
+              disabled={isProcessing}
+              onNodeAdd={handleNodeAdd}
+              onNodeRemove={handleNodeRemove}
+              onWireAdd={handleWireAdd}
+              onWireRemove={handleWireRemove}
+              onWireSelect={circuitStore.selectWire}
             />
           </div>
         </div>

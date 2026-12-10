@@ -12,6 +12,32 @@
 
   let showAlert = $state(false);
 
+  let confirmingReset = $state(false);
+  let resetTimer: ReturnType<typeof setTimeout> | null = null;
+
+  let completedCount = $derived(
+    levels.filter((level) => progressStore.isCompleted(level.id)).length,
+  );
+
+  // Two-step reset: the first click arms it, the second confirms. The armed
+  // state expires on its own so a stray click cannot be completed later.
+  function handleResetProgress() {
+    if (!confirmingReset) {
+      confirmingReset = true;
+      if (resetTimer) clearTimeout(resetTimer);
+      resetTimer = setTimeout(() => {
+        confirmingReset = false;
+        resetTimer = null;
+      }, 5000);
+      return;
+    }
+
+    if (resetTimer) clearTimeout(resetTimer);
+    resetTimer = null;
+    confirmingReset = false;
+    progressStore.resetProgress();
+  }
+
   function isUnlocked(level: typeof levels[0]): boolean {
     if (level.order === 1) return true;
     const prevLevel = levels.find(l => l.group === level.group && l.order === level.order - 1);
@@ -101,5 +127,21 @@
         </div>
       {/each}
     </div>
+
+    {#if completedCount > 0}
+      <div class="mt-12 pt-6 border-t border-[var(--color-border)] flex flex-col sm:flex-row items-center justify-between gap-4">
+        <p class="text-[10px] uppercase tracking-widest text-[var(--color-muted-foreground)] font-mono">
+          {t('ui.progress_saved')}: {completedCount} / {levels.length}
+        </p>
+        <button
+          class="cyber-button-alt px-4 py-2 text-[10px] font-bold uppercase tracking-widest border-[var(--color-destructive)] text-[var(--color-destructive)]"
+          onclick={handleResetProgress}
+        >
+          <span aria-live="polite">
+            {confirmingReset ? t('ui.reset_progress_confirm') : t('ui.reset_progress')}
+          </span>
+        </button>
+      </div>
+    {/if}
   </div>
 </div>

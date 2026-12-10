@@ -59,8 +59,40 @@ export interface Level {
   };
 }
 
-export interface SimulationResult {
+export type ValidationStatus = 'passed' | 'incorrect' | 'invalid';
+
+export interface ValidationReason {
+  code: string;
+  message: string;
+  nodeId?: string;
+  wireId?: string;
+}
+
+export interface TestCaseResult {
+  index: number;
+  inputValues: Record<string, 0 | 1>;
+  expected: Record<string, 0 | 1>;
+  actual: Record<string, 0 | 1>;
   passed: boolean;
+}
+
+export interface FailingCase {
+  index: number;
+  expected: Record<string, 0 | 1>;
+  actual: Record<string, 0 | 1>;
+}
+
+export interface SimulationResult {
+  /** `invalid` = structure is wrong, `incorrect` = structure is fine but logic differs, `passed` = all cases match. */
+  status: ValidationStatus;
+  /** True only when `status === 'passed'`. Kept for simple call sites. */
+  passed: boolean;
+  invalidReasons: ValidationReason[];
+  failingCase: FailingCase | null;
   actualOutputs: Record<string, 0 | 1>;
-  ticks: number;
+  /** Gates placed, excluding INPUT, OUTPUT and WIRE. */
+  componentsUsed: number;
+  /** Longest chain of gate components between an input and an output. */
+  depth: number;
+  testResults: TestCaseResult[];
 }

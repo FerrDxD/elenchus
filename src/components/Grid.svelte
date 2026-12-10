@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Level, GridPosition, ComponentType, CircuitNode, CircuitWire } from '../engine/types';
+  import { t } from '../lib/i18n';
   import Node from './Node.svelte';
   import Wire from './Wire.svelte';
 
@@ -10,7 +11,11 @@
     onNodeAdd, 
     onNodeRemove, 
     onWireAdd,
-    selectedComponent 
+    onWireRemove,
+    onWireSelect,
+    selectedComponent,
+    selectedWireId,
+    disabled = false
   } = $props<{
     level: Level;
     nodes: CircuitNode[];
@@ -18,7 +23,11 @@
     onNodeAdd: (type: ComponentType, pos: GridPosition) => void;
     onNodeRemove: (id: string) => void;
     onWireAdd: (from: string, to: string, path: GridPosition[]) => void;
+    onWireRemove: (id: string) => void;
+    onWireSelect: (id: string | null) => void;
     selectedComponent: ComponentType | null;
+    selectedWireId: string | null;
+    disabled?: boolean;
   }>();
 
   const CELL_SIZE = 60;
@@ -30,8 +39,14 @@
   let mousePos = $state<{x: number, y: number} | null>(null);
 
   function handleGridPointerDown(e: PointerEvent) {
+    if (disabled) return;
     if (e.button !== 0 && e.pointerType === 'mouse') return; // only left click
-    if (!selectedComponent) return;
+
+    // Clicking empty board space clears the wire selection.
+    if (!selectedComponent) {
+      onWireSelect(null);
+      return;
+    }
 
     const rect = (e.currentTarget as SVGSVGElement).getBoundingClientRect();
     const x = Math.floor((e.clientX - rect.left) / CELL_SIZE);
@@ -44,9 +59,8 @@
     }
   }
 
-  function handleNodePointerDown(id: string, e: PointerEvent) {
-    if (e.button !== 0 && e.pointerType === 'mouse') return;
-    e.stopPropagation();
+  function activateNode(id: string) {
+    if (disabled) return;
     if (selectedComponent === 'WIRE') {
       if (!drawingWireFrom) {
         drawingWireFrom = id;
@@ -61,6 +75,19 @@
       // Remove or interact
       onNodeRemove(id);
     }
+  }
+
+  function handleNodePointerDown(id: string, e: PointerEvent) {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    e.stopPropagation();
+    activateNode(id);
+  }
+
+  function handleNodeKeyDown(id: string, e: KeyboardEvent) {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    e.stopPropagation();
+    activateNode(id);
   }
 
   function handlePointerMove(e: PointerEvent) {
@@ -81,13 +108,70 @@
       y: node.position.y * CELL_SIZE + CELL_SIZE / 2
     };
   }
+
+  function wirePath(wire: CircuitWire): string {
+    const start = getPortCoords(wire.fromNodeId);
+    const end = getPortCoords(wire.toNodeId);
+    return `M ${start.x} ${start.y} L ${(start.x + end.x)/2} ${start.y} L ${(start.x + end.x)/2} ${end.y} L ${end.x} ${end.y}`;
+  }
+
+  function handleWirePointerDown(id: string, e: PointerEvent) {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    e.stopPropagation();
+    onWireSelect(id);
+  }
+
+  /**
+   * Bounding box for a wire's hit target. A zero-height/width box makes the
+   * wire impossible to focus-ring or to target in the browser, so straight
+   * wires get a rect clamped to the 24px tap band.
+   */
+  function wireHitBox(wire: CircuitWire): { x: number; y: number; width: number; height: number } | null {
+    const start = getPortCoords(wire.fromNodeId);
+    const end = getPortCoords(wire.toNodeId);
+    if (start.y === end.y) {
+      return {
+        x: Math.min(start.x, end.x),
+        y: start.y - 12,
+        width: Math.abs(end.x - start.x),
+        height: 24,
+      };
+    }
+    if (start.x === end.x) {
+      return {
+        x: start.x - 12,
+        y: Math.min(start.y, end.y),
+        width: 24,
+        height: Math.abs(end.y - start.y),
+      };
+    }
+    return null;
+  }
+
+  function handleWireKeyDown(id: string, e: KeyboardEvent) {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      e.stopPropagation();
+      onWireSelect(id);
+    } else if (e.key === 'Delete' || e.key === 'Backspace') {
+      e.preventDefault();
+      e.stopPropagation();
+      onWireRemove(id);
+    }
+  }
 </script>
 
-<div class="overflow-auto border-2 border-[var(--color-primary)] bg-[rgba(15,23,42,0.8)] shadow-[0_0_30px_rgba(236,72,153,0.15)] rounded-lg relative backdrop-blur-sm">
-  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-  <!-- svelte-ignore a11y_click_events_have_key_events -->
+<div
+  class="overflow-auto border-2 border-[var(--color-primary)] bg-[rgba(15,23,42,0.8)] shadow-[0_0_30px_rgba(236,72,153,0.15)] rounded-lg relative backdrop-blur-sm"
+  role="group"
+  aria-label={t('ui.board_label')}
+>
+  <!-- The board is a composite canvas: pointer events only translate
+       coordinates into a grid cell for placement. Every interactive child
+       (node, wire) is its own focusable `role="button"` with keyboard
+       handlers, so this container does not need to pretend to be a widget. -->
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
   <svg 
-    role="application"
     width={gridWidth} 
     height={gridHeight} 
     class="block touch-none"
@@ -104,12 +188,45 @@
     <rect width="100%" height="100%" fill="url(#gridPattern)" />
 
     <!-- Wires -->
-    {#each wires as wire}
-      <Wire 
-        start={getPortCoords(wire.fromNodeId)} 
-        end={getPortCoords(wire.toNodeId)} 
-        active={false} 
-      />
+    {#each wires as wire (wire.id)}
+      <g
+        role="button"
+        tabindex="0"
+        aria-label={`${t('ui.wire')} ${wire.fromNodeId} → ${wire.toNodeId}`}
+        aria-pressed={selectedWireId === wire.id}
+        class="wire-group cursor-pointer outline-none"
+        onpointerdown={(e) => handleWirePointerDown(wire.id, e)}
+        onkeydown={(e) => handleWireKeyDown(wire.id, e)}
+      >
+        <!-- Generous invisible hit band: a 1px line is impossible to tap and
+             has no bounding box for focus, so the focus ring is drawn here. -->
+        <path
+          class="wire-hit"
+          d={wirePath(wire)}
+          fill="none"
+          stroke="transparent"
+          stroke-width="24"
+          stroke-linecap="round"
+        />
+        {#if wireHitBox(wire)}
+          {@const box = wireHitBox(wire)!}
+          <rect
+            x={box.x}
+            y={box.y}
+            width={box.width}
+            height={box.height}
+            fill="transparent"
+            pointer-events="none"
+            aria-hidden="true"
+          />
+        {/if}
+        <Wire 
+          start={getPortCoords(wire.fromNodeId)} 
+          end={getPortCoords(wire.toNodeId)} 
+          active={false}
+          selected={selectedWireId === wire.id}
+        />
+      </g>
     {/each}
 
     <!-- Drawing wire feedback -->
@@ -127,18 +244,45 @@
     {/if}
 
     <!-- Nodes -->
-    {#each nodes as node}
-      <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-      <!-- svelte-ignore a11y_click_events_have_key_events -->
+    {#each nodes as node (node.id)}
       <g 
         role="button"
         tabindex="0"
+        aria-label={`${node.type}${node.ioId ? ` ${node.ioId}` : ''}`}
+        data-node-id={node.id}
         transform="translate({node.position.x * CELL_SIZE}, {node.position.y * CELL_SIZE})"
         onpointerdown={(e) => handleNodePointerDown(node.id, e)}
-        class="cursor-pointer"
+        onkeydown={(e) => handleNodeKeyDown(node.id, e)}
+        class="node-group cursor-pointer outline-none"
       >
+        <!-- Focus ring: keyboard users need to see which node is active before
+             pressing Enter/Delete. -->
+        <rect
+          class="node-focus"
+          x="1"
+          y="1"
+          width={CELL_SIZE - 2}
+          height={CELL_SIZE - 2}
+          rx="6"
+          fill="none"
+          stroke="var(--color-accent)"
+          stroke-width="2"
+          stroke-dasharray="4,3"
+          opacity="0"
+        />
         <Node type={node.type} size={CELL_SIZE} label={node.ioId || ''} />
       </g>
     {/each}
   </svg>
 </div>
+
+<style>
+  .wire-group:focus-visible .wire-hit {
+    stroke: var(--color-accent);
+    stroke-opacity: 0.45;
+  }
+
+  .node-group:focus-visible .node-focus {
+    opacity: 1;
+  }
+</style>

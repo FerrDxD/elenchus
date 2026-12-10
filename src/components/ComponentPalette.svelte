@@ -25,6 +25,7 @@
     <button 
       class="px-4 py-3 text-left font-bold text-sm tracking-widest transition-all whitespace-nowrap shrink-0 snap-start {selectedComponent === null ? 'bg-[var(--color-primary)] text-[var(--color-on-primary)] shadow-[0_0_15px_rgba(236,72,153,0.5)] scale-[1.02]' : 'bg-[var(--color-background)] border border-[var(--color-border)] text-[var(--color-muted-foreground)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)]'}"
       style="clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%);"
+      aria-pressed={selectedComponent === null}
       onclick={() => onSelect(null)}
     >
       <span class="opacity-50 mr-2 font-mono">00</span> POINTER
@@ -34,6 +35,7 @@
       <button 
         class="px-4 py-3 text-left font-bold text-sm tracking-widest transition-all whitespace-nowrap shrink-0 snap-start {selectedComponent === comp ? 'bg-[var(--color-primary)] text-[var(--color-on-primary)] shadow-[0_0_15px_rgba(236,72,153,0.5)] scale-[1.02]' : 'bg-[var(--color-background)] border border-[var(--color-border)] text-[var(--color-muted-foreground)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)]'}"
         style="clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%);"
+        aria-pressed={selectedComponent === comp}
         onclick={() => onSelect(comp)}
       >
         <span class="opacity-50 mr-2 font-mono">{(i + 1).toString().padStart(2, '0')}</span> {comp}
