@@ -10,6 +10,32 @@ Elencus is a complex, cyberpunk-themed logic puzzle game built with Svelte, Type
 - **Interactive Grid System**: Place nodes, route wires, and manage your hardware resources.
 - **Progress Tracking**: Tracks your optimal configurations (par components) across all stages.
 
+## Catalog
+
+78 levels in three groups, defined in `src/data/levels.ts` (the single source of truth):
+
+| Group | Levels |
+|---|---|
+| Tutorial | 8 |
+| Gerbang Dasar | 50 |
+| Kombinasi Logika | 20 |
+
+A circuit is graded as `passed` (truth table matches), `incorrect` (structure is
+sound, logic is not) or `invalid` (dangling wire, wrong gate arity, feedback
+loop). Structural problems are never silently repaired.
+
+## Development
+
+```bash
+npm run dev      # dev server
+npm test         # unit tests (Vitest)
+npm run check    # svelte-check + tsc
+npm run build    # production build
+```
+
+CI runs `check`, `test` and `build` on every push and pull request
+(`.github/workflows/ci.yml`).
+
 ## Recommended IDE Setup
 
 [VS Code](https://code.visualstudio.com/) + [Svelte](https://marketplace.visualstudio.com/items?itemName=svelte.svelte-vscode).

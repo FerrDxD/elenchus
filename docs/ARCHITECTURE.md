@@ -53,16 +53,20 @@ elenchus/
    │
    ├─ engine/                 # LOGIKA MURNI — tidak menyentuh DOM/Svelte
    │  ├─ types.ts             # kontrak data (lihat §4)
-   │  ├─ simulator.ts         # CircuitSimulator: graf + topo-sort + evaluasi gate
+   │  ├─ graph.ts             # buildCircuitGraph(): konstruksi graf + validasi struktur
+   │  ├─ simulator.ts         # CircuitSimulator: evaluasi graf tervalidasi → { outputs, depth }
    │  └─ validator.ts         # validateCircuit(): jalankan test case level → SimulationResult
    │
    ├─ lib/                    # STATE & UTILITAS reaktif
-   │  ├─ circuit.svelte.ts    # store node/wire (createCircuitStore)
+   │  ├─ circuit-state.ts     # reducer murni: add/remove node & kabel, reset(seed)
+   │  ├─ circuit.svelte.ts    # store node/wire + undo/redo/selection (createCircuitStore)
+   │  ├─ progress-storage.ts  # parse/serialize progres versi-1, defensif (murni)
    │  ├─ progress.svelte.ts   # progres level + localStorage (progressStore, singleton)
    │  └─ i18n.ts              # translations {id, en} + t() + auto-detect bahasa
    │
    ├─ data/
-   │  └─ levels.ts            # 58 level (≈128 KB, satu-satunya sumber data level)
+   │  ├─ catalog.ts           # validateLevelCatalog(): kontrak katalog (dipakai test)
+   │  └─ levels.ts            # 78 level (≈128 KB, satu-satunya sumber data level)
    │
    └─ components/
       ├─ LevelSelect.svelte   # menu level, grouping, status lock/cleared
@@ -76,7 +80,7 @@ elenchus/
 ### Catatan direktori di luar `src/`
 
 - **`.agents/`** — ter-*track* di Git (175 file): dokumentasi & script skill agent. Bukan bagian aplikasi, tapi ikut terindeks CodeGraph (42 dari 61 file indeks berasal dari sini). Tidak perlu disentuh saat mengembangkan aplikasi.
-- **`.codegraph/`** — database index CodeGraph, **belum di-ignore**. Lihat §10.7.
+- **`.codegraph/`** — database index CodeGraph, sudah masuk `.gitignore` (lihat §10.7).
 - **`.vscode/`** — sebagian di-ignore lewat `.gitignore` (kecuali `extensions.json`).
 
 ---
@@ -142,7 +146,16 @@ interface Level {
   description?: string;          // hanya dipakai level Tutorial
   par: { maxComponents; maxTicks };
 }
-interface SimulationResult { passed: boolean; actualOutputs: Record<string,0|1>; ticks: number }
+interface SimulationResult {
+  status: 'passed' | 'incorrect' | 'invalid';
+  passed: boolean;
+  invalidReasons: { code: string; message: string; nodeId?; wireId? }[];
+  failingCase: { index; expected; actual } | null;
+  actualOutputs: Record<string, 0|1>;
+  componentsUsed: number;          // gate, tanpa INPUT/OUTPUT/WIRE
+  depth: number;                   // rantai gate terpanjang
+  testResults: TestCaseResult[];
+}
 ```
 
 Poin penting:
@@ -162,39 +175,58 @@ State internal dibangun sekali di konstruktor:
 
 | Properti | Isi |
 |---|---|
-| `nodesMap` | `nodeId → CircuitNode` |
-| `graph` | `nodeId → nodeId[]` (anak / hilir) |
-| `reverseGraph` | `nodeId → nodeId[]` (induk / hulu) |
+| `graph` | hasil `buildCircuitGraph()` — `null` bila rangkaian tidak valid |
+| `issues` | daftar `GraphIssue` yang membuat graf gagal dibangun |
 
-`buildGraph()` hanya menambahkan edge kalau kedua ujung kabel benar-benar ada di `nodesMap` — kabel menggantung diabaikan diam-diam.
+`buildGraph()` dulu hanya menambahkan edge kalau kedua ujung kabel benar-benar ada — kabel menggantung diabaikan diam-diam. Itu sumber F-01, jadi konstruksi graf dipindah ke `engine/graph.ts` dan sekarang **setiap** kabel/node yang tidak valid menjadi issue yang menggagalkan validasi.
 
-**Urutan evaluasi — `getTopologicalOrder()`** memakai algoritma Kahn (antrian in-degree): kalau `order.length !== nodesMap.size`, berarti ada siklus → kembalikan `null`. Ini adalah gerbang batas desain produk: **sirkuit kombinasional saja, feedback loop tidak didukung di MVP**.
+**`buildCircuitGraph(circuit, level)`** (`graph.ts`) mengembalikan `{ graph, issues }`. `graph` bernilai `null` bila ada satu saja issue, sehingga pemanggil tidak mungkin mensimulasikan sirkuit rusak. Kode issue yang stabil (dipakai i18n dan test):
 
-**Evaluasi gate — `evaluateNode()`** membaca hanya `inputs[0]` dan `inputs[1]`:
+| Kode | Arti |
+|---|---|
+| `duplicate-node-id`, `duplicate-wire-id` | id ganda |
+| `wire-unknown-node` | kabel menempel ke node yang tidak ada |
+| `wire-self-loop` | kabel dari node ke dirinya sendiri |
+| `duplicate-connection` | pasangan `from→to` digambar dua kali |
+| `unknown-io-id` | INPUT/OUTPUT dengan `ioId` asing, atau gate yang membawa `ioId` |
+| `duplicate-io-node` | dua node memakai `ioId` yang sama |
+| `misplaced-fixed-node` | input/output bawaan level tidak ada di papan |
+| `component-not-available` | gate yang tidak ditawarkan level |
+| `input-has-inbound` | kabel masuk ke node INPUT |
+| `port-count` | jumlah kabel masuk ≠ arity gate (`GATE_ARITY`) |
+| `cycle` | graf tidak asiklik (feedback belum didukung) |
+
+Arity: `INPUT` 0, `OUTPUT`/`WIRE`/`SPLITTER`/`NOT` 1, `AND`/`OR`/`XOR` 2. Fan-out (satu output ke banyak input) tetap sah.
+
+**Urutan evaluasi** memakai algoritma Kahn atas `nodes`/`parents` di `topologicalOrder()` (`graph.ts`): kalau `order.length !== nodes.size`, berarti ada siklus → issue `cycle` dan graf `null`. Ini adalah gerbang batas desain produk: **sirkuit kombinasional saja, feedback loop tidak didukung di MVP**. Urutan seed-nya deterministik (urutan node di state), jadi sirkuit berbentuk sama selalu dievaluasi sama.
+
+**Evaluasi gate — `evaluateNode()`**:
 
 | Gate | Perilaku |
 |---|---|
-| `AND` / `OR` / `XOR` | butuh ≥ 2 input; kalau kurang → `0` |
-| `NOT` | balik `inputs[0]`; **tanpa input → `1`** |
-| `SPLITTER`, `WIRE`, `OUTPUT` | pass-through `inputs[0]`, default `0` |
-| `INPUT` | `0` (nilai asli diambil terpisah di `simulate()`) |
-| *default* | `0` |
+| `AND` / `OR` / `XOR` | tepat 2 input; jumlah lain ditolak sebagai `port-count` |
+| `NOT` | tepat 1 input; tanpa input **ditolak**, bukan lagi default `1` |
+| `SPLITTER`, `WIRE`, `OUTPUT` | tepat 1 input, pass-through |
+| `INPUT` | 0 input; kabel masuk ditolak sebagai `input-has-inbound` |
 
-**`simulate(inputValues)`**: telusuri urutan topologis → node `INPUT` membaca `inputValues[ioId] ?? 0` → node lain menghitung dari output induk → kumpulkan node `OUTPUT` berdasarkan `ioId`. Hasil: `Record<ioId, 0|1>`, atau `null` kalau sirkuit tidak valid.
+**`simulate(inputValues)`**: telusuri urutan topologis → node `INPUT` membaca `inputValues[ioId] ?? 0` → node lain menghitung dari output induk → kumpulkan node `OUTPUT` berdasarkan `ioId`. Hasil: `{ outputs, depth }` (atau `null` kalau graf tidak valid). `depth` = rantai gate terpanjang dari input ke output.
 
 ### 5.2 `validateCircuit(circuit, level)` (`validator.ts`)
 
 ```
-untuk setiap testCase di level:
-    outputs = simulator.simulate(testCase.inputValues)
-    jika outputs == null      → return { passed:false, actualOutputs:{}, ticks:0 }   // siklus / invalid
-    bandingkan tiap expectedOutputs dengan outputs
-    jika ada yang beda        → allPassed = false, berhenti
-hitung komponen (tanpa INPUT, OUTPUT, WIRE) → ticks
-return { passed, actualOutputs, ticks }
+graph, issues = buildCircuitGraph(circuit, level)
+jika graph == null        → { status:'invalid', invalidReasons: issues }
+untuk setiap testCase:
+    { outputs, depth } = simulator.simulate(testCase.inputValues)
+    bandingkan expectedOutputs dengan outputs
+komponen = jumlah gate (tanpa INPUT, OUTPUT, WIRE)
+status   = ada yang gagal ? 'incorrect' : 'passed'
+return { status, passed, invalidReasons, failingCase, actualOutputs, componentsUsed, depth, testResults }
 ```
 
-⚠ **`ticks` bukan siklus waktu** — itu jumlah komponen terpasang, dipakai sebagai metrik "par". Lihat §10.5.
+Status adalah satu dari `invalid | incorrect | passed`; `passed` hanya true bila status `passed`. `failingCase` menunjuk kasus uji pertama yang gagal beserta `expected`/`actual` per output, dan `testResults` menyimpan hasil tiap kasus untuk ditampilkan.
+
+⚠ **`ticks` sudah dihapus.** `componentsUsed` (jumlah gate, tanpa INPUT/OUTPUT/WIRE) dibandingkan dengan `par.maxComponents`; `depth` (rantai gate terpanjang) dibandingkan dengan `par.maxTicks`. Lihat §10.5.
 
 ---
 
@@ -202,13 +234,16 @@ return { passed, actualOutputs, ticks }
 
 | Store | Pola | Siklus hidup | API |
 |---|---|---|---|
-| `createCircuitStore()` | factory, instance per level (dibuat sekali di `App.svelte`) | `$state` nodes/wires, counter id internal (`n_1`, `w_1`) | `addNode`, `removeNode`, `addWire`, `removeWire`, `clear`, `getCircuit()` |
-| `progressStore` | **singleton** diekspor langsung | `$state`, dibaca/tulis `localStorage['elenchus_progress']` saat inisialisasi | `progress`, `completeLevel(id, comps)`, `isCompleted(id)` |
+| `createCircuitStore()` | factory, instance per level (dibuat sekali di `App.svelte`) | `$state` state dari `circuit-state.ts` + riwayat undo/redo | `addNode`, `removeNode`, `addWire`, `removeWire`, `selectWire`, `undo`, `redo`, `reset(seed)`, `load(seed)`, `getCircuit()` |
+| `progressStore` | **singleton** diekspor langsung | `$state`, dibaca/tulis `localStorage['elenchus_progress']` lewat `progress-storage.ts` (schema v1) | `progress`, `loadStatus`, `completeLevel(id, comps)`, `isCompleted(id)`, `resetProgress()`, `acknowledgeLoadStatus()` |
 | `i18n` | modul biasa | `currentLang` ditentukan sekali saat modol dimuat dari `navigator.language` | `t(key)`, `initLanguage()` (no-op, disimpan untuk kompatibilitas) |
 
 Detail yang mudah terlupa:
 
 - `removeNode` sekaligus membuang semua kabel yang menyentuh node itu (dua arah) — konsistensi terjaga.
+- Setiap aksi papan lewat `reduceCircuit()` (pure) di `circuit-state.ts`; store hanya menyimpan snapshot untuk undo/redo. `load()` dipakai saat pindah level dan mengosongkan riwayat, sedangkan `reset()` tetap bisa di-undo.
+- `progress-storage.parseProgress` tidak pernah melempar: payload legacy dimigrasi, entri rusak/level tak dikenal dijatuhkan, payload tak terbaca memulihkan ke progres kosong. `loadStatus` memberi tahu UI untuk menampilkan notifikasi.
+- `localStorage.setItem`/`removeItem` dibungkus try/catch supaya mode privat atau kuota penuh tidak mematikan permainan.
 - `getCircuit()` mengembalikan **salinan array** (`[...nodes]`), tapi objek node di dalamnya masih referensi yang sama.
 - `progressStore` dibuat sekali di tingkat modul, jadi progres bertahan antar navigasi level tanpa perlu di-pass ke bawah.
 - `completeLevel` menyimpan `bestComponents = min(lama, baru)` — jadi "par" adalah rekor terbaik pemain.
@@ -225,7 +260,7 @@ Detail yang mudah terlupa:
 |---|---|---|---|
 | `LevelSelect` | `onSelectLevel(id)` | — | `levels`, `progressStore`, `t` |
 | `ComponentPalette` | `availableComponents`, `selectedComponent` | `onSelect(comp \| null)` | `t` |
-| `Grid` | `level`, `nodes`, `wires`, `selectedComponent` | `onNodeAdd`, `onNodeRemove(id)`, `onWireAdd(from,to,path)` | `Node`, `Wire` |
+| `Grid` | `level`, `nodes`, `wires`, `selectedComponent`, `selectedWireId`, `disabled` | `onNodeAdd`, `onNodeRemove(id)`, `onWireAdd(from,to,path)`, `onWireRemove(id)`, `onWireSelect(id \| null)` | `Node`, `Wire`, `t` |
 | `Node` | `type`, `size`, `label` | — | — |
 | `Wire` | `start`, `end`, `active` | — | — |
 | `ResultPanel` | `result`, `level` | `onNext()` | `t` |
@@ -279,10 +314,10 @@ klik EKSEKUSI → handleRun()
    isProcessing = true, simulationResult = null
    setTimeout 600ms (murni efek "verifikasi sistem")
       → validateCircuit(circuitStore.getCircuit(), level)
-      → kalau passed: progressStore.completeLevel(id, ticks)   [tulis localStorage]
+      → kalau status === 'passed': progressStore.completeLevel(id, componentsUsed)
       → isProcessing = false
-   → ResultPanel menampilkan passed/gagal, komponen terpakai vs par
-      kalau lulus & ticks ≤ par.maxComponents → lencana "Tercapai"
+   → ResultPanel menampilkan passed / incorrect (kasus gagal) / invalid (alasan struktur)
+      kalau lulus & componentsUsed ≤ par.maxComponents → lencana "Tercapai"
 ```
 
 ### 8.5 Kembali ke menu
@@ -293,7 +328,7 @@ klik EKSEKUSI → handleRun()
 
 ## 9. Katalog level (`src/data/levels.ts`)
 
-58 level dalam 3 group:
+78 level dalam 3 group:
 
 | Group | Jumlah | Pola id | `order` |
 |---|---|---|---|
@@ -306,7 +341,7 @@ Catatan data:
 - **Tutorial** punya `description` (Inggris, hardcoded di data file) dan adalah satu-satunya group yang deskripsinya dirender — `App.svelte` menampilkannya hanya untuk id berawalan `t_`.
 - **Gerbang Dasar & Kombinasi Logika** tidak punya narasi teks; instruksinya tersirat dari tabel kebenaran dan label output.
 - Tabel kebenaran di App dibangun dari `level.testCases` + `level.inputs`, dan hanya menampilkan **output pertama** (`Object.values(tc.expectedOutputs)[0]`) — aman untuk level 1-output seperti saat ini, tapi jadi batas kalau nanti ada level multi-output.
-- `par.maxComponents` dipakai sebagai acuan kelulusan "par"; `par.maxTicks` didefinisikan di tipe tapi **belum pernah dibaca** kode mana pun.
+- `par.maxComponents` dipakai sebagai acuan kelulusan "par"; `par.maxTicks` dibandingkan dengan `depth` (rantai gate terpanjang). Karena `depth ≤ componentsUsed` di semua level saat ini, batas `maxTicks` tidak pernah menjadi penentu kelulusan.
 
 ---
 
@@ -328,25 +363,21 @@ Satu-satunya level di group "Kombinasi Logika" yang tidak berawalan `kl_` (order
 
 `description` hanya ada di 8 level Tutorial, isinya Inggris hardcoded di dalam data — bypass mekanisme `t()`. Padahal jalur lokaliasasi yang benar sudah tersedia (`desc.<levelId>` di `i18n.ts`) dan hanya perlu diaktifkan: hapus syarat `level.id.startsWith('t_')` di `App.svelte` kalau level non-tutorial nanti punya `description`.
 
-### 10.5 `ticks` menyimpan jumlah komponen, diberi label "siklus waktu"
+### 10.5 `ticks` menyimpan jumlah komponen, diberi label "siklus waktu" · **SELESAI**
 
-`SimulationResult.ticks` diisi `componentsUsed` (simulator.ts melalui validator), tapi UI menampilkannya sebagai *Clock Cycles / Siklus Waktu*. Ini benar secara desain (metrik par) tapi nama field menyesatkan. Pertimbangkan rename jadi `componentsUsed`, atau sesuaikan label UI.
+Dulu `SimulationResult.ticks` diisi jumlah komponen tapi UI menyebutnya *Clock Cycles / Siklus Waktu*. Sekarang field itu dipecah menjadi `componentsUsed` (dibandingkan dengan `par.maxComponents`) dan `depth` (rantai gate terpanjang, dibandingkan dengan `par.maxTicks`); label UI "Siklus Waktu" diganti "Kedalaman Logika".
 
-### 10.6 Jalur hapus kabel tidak ada di UI
+### 10.6 Jalur hapus kabel tidak ada di UI · **SELESAI**
 
-`removeWire` ada di store, tapi tidak ada interaksi yang memanggilnya: `Grid` hanya bisa *menambah* kabel, dan menghapus node. Pemain bisa melihat sirkuitnya "macet" kalau salah menyambung — hapus lewat `onNodeRemove` untuk node, bukan kabel.
+`removeWire` dulu ada di store tanpa pemanggil. Sekarang setiap kabel adalah target `role="button"` dengan area klik 24px, `Enter`/`Space` memilih, `Delete`/`Backspace` menghapus, tombol `DELETE WIRE` muncul di header saat ada kabel terpilih, dan semua perubahan bisa di-undo.
 
-### 10.7 `.codegraph/` belum di-ignore
+### 10.7 `.codegraph/` belum di-ignore · **SELESAI**
 
-Setelah `codegraph init`, direktori ini muncul sebagai satu-satunya item untracked. Tambahkan ke `.gitignore`:
+Direktori ini sudah masuk `.gitignore` lewat entri `# Code intelligence index` / `.codegraph/`.
 
-```gitignore
-.codegraph/
-```
+### 10.8 `NOT` tanpa input mengembalikan `1` · **SELESAI**
 
-### 10.8 `NOT` tanpa input mengembalikan `1`
-
-Semua gate lain mengembalikan `0` kalau input kurang; `NOT` mengembalikan `1` (karena `inputs.length >= 1 ? … : 1`). Tidak salah sepenuhnya, tapi tidak konsisten — layak diberi komentar atau diseragamkan.
+Dulu semua gate lain mengembalikan `0` kalau input kurang, sedangkan `NOT` mengembalikan `1`. Sekarang arity ditegakkan di `graph.ts`: `NOT` tanpa input adalah `port-count` (invalid), bukan bit apa pun.
 
 ---
 
