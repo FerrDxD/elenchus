@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Level, GridPosition, ComponentType, CircuitNode, CircuitWire } from '../engine/types';
   import { t, type TranslationKey } from '../lib/i18n';
-  import { clampCursor, isFixedNode, moveCursor, nodeAt } from '../lib/board-cursor';
+  import { cellAtPoint, clampCursor, isFixedNode, moveCursor, nodeAt } from '../lib/board-cursor';
   import { previewWire } from '../lib/wire-preview';
   import { GATE_ARITY } from '../engine/graph';
   import Node from './Node.svelte';
@@ -152,8 +152,7 @@
     }
 
     const rect = (e.currentTarget as SVGSVGElement).getBoundingClientRect();
-    const x = Math.floor((e.clientX - rect.left) / CELL_SIZE);
-    const y = Math.floor((e.clientY - rect.top) / CELL_SIZE);
+    const { x, y } = cellAtPoint(e.clientX, e.clientY, rect.left, rect.top, CELL_SIZE);
 
     if (x >= 0 && x < level.gridSize.width && y >= 0 && y < level.gridSize.height) {
       cursor = { x, y };
@@ -250,6 +249,17 @@
     const node = nodes.find((entry: CircuitNode) => entry.id === id);
     if (node) cursor = { ...node.position };
     activateNode(id);
+    // Starting a wire: capture the pointer to the board so move/up keep
+    // arriving even when the finger (implicit capture targets the node <g>)
+    // or the mouse leaves the node — and so the browser cannot quietly
+    // retarget the gesture to a scroll instead.
+    if (drawingWireFrom === id) {
+      try {
+        (e.currentTarget as SVGGElement).ownerSVGElement?.setPointerCapture(e.pointerId);
+      } catch {
+        // Capture is a robustness aid, never a requirement.
+      }
+    }
   }
 
   function handleNodeKeyDown(id: string, e: KeyboardEvent) {
@@ -269,6 +279,33 @@
         y: e.clientY - rect.top
       };
     }
+  }
+
+  /**
+   * Drag-release completion: lifting the finger/mouse over a target node
+   * finishes the wire started by touch-drag or mouse-drag. Click-click is
+   * unaffected — the second pointerdown completes and clears the pending
+   * wire first, so this handler then sees nothing to do. Lifting over the
+   * source node itself is ignored (that is just a tap, wire stays pending).
+   */
+  function handleGridPointerUp(e: PointerEvent) {
+    if (disabled || !drawingWireFrom) return;
+    const rect = (e.currentTarget as SVGSVGElement).getBoundingClientRect();
+    const cell = cellAtPoint(e.clientX, e.clientY, rect.left, rect.top, CELL_SIZE);
+    const target = nodeAt(nodes, cell);
+    if (target && target.id !== drawingWireFrom) {
+      const from = drawingWireFrom;
+      drawingWireFrom = null;
+      mousePos = null;
+      onWireAdd(from, target.id, []);
+    }
+  }
+
+  function handleGridPointerCancel() {
+    // The browser took the gesture over (scroll/zoom): drop the pending
+    // preview instead of leaving a wire frozen mid-air.
+    drawingWireFrom = null;
+    mousePos = null;
   }
 
   function getPortCoords(nodeId: string) {
@@ -366,6 +403,8 @@
     class="block touch-none {completed ? 'board-complete' : ''}"
     onpointerdown={handleGridPointerDown}
     onpointermove={handlePointerMove}
+    onpointerup={handleGridPointerUp}
+    onpointercancel={handleGridPointerCancel}
   >
     <defs>
       <pattern id="gridPattern" width={CELL_SIZE} height={CELL_SIZE} patternUnits="userSpaceOnUse">
@@ -520,6 +559,15 @@
 </div>
 
 <style>
+  /* touch-action must be on the hit elements themselves, not only the svg:
+     the gesture starts on a node/wire <g>, and engines that only honour the
+     touched element's value would hand the drag to scrolling (which shows
+     up as a frozen wire preview on touch devices). */
+  .node-group,
+  .wire-group {
+    touch-action: none;
+  }
+
   .wire-group:focus-visible .wire-hit {
     stroke: var(--color-accent);
     stroke-opacity: 0.45;

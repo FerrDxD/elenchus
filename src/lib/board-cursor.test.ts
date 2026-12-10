@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CircuitNode, GridPosition } from '../engine/types';
-import { clampCursor, isFixedNode, moveCursor, nodeAt } from './board-cursor';
+import { cellAtPoint, clampCursor, isFixedNode, moveCursor, nodeAt } from './board-cursor';
 
 const SIZE = { width: 10, height: 6 };
 
@@ -54,6 +54,18 @@ describe('isFixedNode', () => {
   it('handles no node', () => {
     expect(isFixedNode(null)).toBe(false);
     expect(isFixedNode(undefined)).toBe(false);
+  });
+});
+
+describe('cellAtPoint', () => {
+  it('maps client coordinates into a board cell', () => {
+    expect(cellAtPoint(605 + 95, 292 + 95, 605, 292, 60)).toEqual({ x: 1, y: 1 });
+    expect(cellAtPoint(605 + 30, 292 + 30, 605, 292, 60)).toEqual({ x: 0, y: 0 });
+  });
+
+  it('returns an out-of-range cell for points outside the board', () => {
+    expect(cellAtPoint(605 - 30, 292 + 30, 605, 292, 60)).toEqual({ x: -1, y: 0 });
+    expect(cellAtPoint(605 + 30, 292 + 600, 605, 292, 60)).toEqual({ x: 0, y: 10 });
   });
 });
 

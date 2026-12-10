@@ -23,6 +23,25 @@ export function moveCursor(
   return clampCursor({ x: position.x + dx, y: position.y + dy }, size);
 }
 
+/**
+ * Maps a client point into board-cell coordinates (not clamped: callers that
+ * need bounds use `clampCursor` or a range check). Used to resolve where a
+ * released touch/pointer landed, which for SVG children is not simply the
+ * event target.
+ */
+export function cellAtPoint(
+  clientX: number,
+  clientY: number,
+  rectLeft: number,
+  rectTop: number,
+  cellSize: number,
+): GridPosition {
+  return {
+    x: Math.floor((clientX - rectLeft) / cellSize),
+    y: Math.floor((clientY - rectTop) / cellSize),
+  };
+}
+
 export function nodeAt(nodes: readonly CircuitNode[], position: GridPosition): CircuitNode | null {
   return nodes.find((node) => node.position.x === position.x && node.position.y === position.y) ?? null;
 }
