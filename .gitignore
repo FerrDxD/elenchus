@@ -25,3 +25,6 @@ dist-ssr
 
 elenchus-smart-prompt.md
 desktop.ini
+
+# Code intelligence index
+.codegraph/
