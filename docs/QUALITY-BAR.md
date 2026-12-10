@@ -27,7 +27,7 @@ A change is done when **all** of these hold:
 | Metric | Value |
 |---|---|
 | Levels | 78 (Tutorial 8, Gerbang Dasar 50, Kombinasi Logika 20) |
-| Unit tests | 136 cases across 11 files (engine 65 = graph 16 + simulator 9 + validator 9 + learning 31, catalog 2, storage 11, reducer 11, cursor 8, i18n 11, gamefeel 10, theme 18 = 2 plain + 16 parameterised contrast pairs) |
+| Unit tests | 138 cases across 11 files (engine 65 = graph 16 + simulator 9 + validator 9 + learning 31, catalog 2, storage 11, reducer 11, cursor 10, i18n 11, gamefeel 10, theme 18 = 2 plain + 16 parameterised contrast pairs) |
 | Type check | 0 errors, 0 warnings |
 | JS bundle | 171 kB raw / ~42 kB gzip |
 | CSS bundle | 69 kB raw / ~12 kB gzip |
