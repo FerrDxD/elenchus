@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { translations, t } from './i18n';
 import { levels } from '../data/levels';
+import { buildHints, buildLearningPack } from '../engine/learning';
 
 const idKeys = Object.keys(translations.id).sort();
 const enKeys = Object.keys(translations.en).sort();
@@ -57,5 +58,46 @@ describe('translations', () => {
   it('falls back to the key when a lookup misses', () => {
     // Guards the `t()` contract that ResultPanel relies on when a code is new.
     expect(t('error.port-count')).toBeTruthy();
+  });
+
+  it('interpolates named parameters', () => {
+    const key = 'learn.hint.case' as unknown as Parameters<typeof t>[0];
+    const text = t(key, { inputs: 'A=0, B=1', expected: '1' });
+
+    expect(text).toContain('A=0, B=1');
+    expect(text).toContain('1');
+    expect(text).not.toContain('{inputs}');
+    expect(text).not.toContain('{expected}');
+  });
+
+  it('leaves placeholders without a value untouched', () => {
+    const key = 'learn.hint.case' as unknown as Parameters<typeof t>[0];
+    expect(t(key, { inputs: 'A=0, B=1' })).toContain('{expected}');
+  });
+
+  it('has every learning key a level can ask for, in both languages', () => {
+    const keys = new Set<string>();
+
+    for (const level of levels) {
+      const pack = buildLearningPack(level);
+      for (const key of [
+        pack.nameKey,
+        pack.principleKey,
+        pack.misconceptionKey,
+        pack.objectiveKey,
+        pack.evidenceKey,
+        pack.reflectionKey,
+      ]) {
+        keys.add(key);
+      }
+      for (const hint of buildHints(level)) {
+        keys.add(hint.key);
+      }
+    }
+
+    for (const key of keys) {
+      expect(translations.id, `id.${key}`).toHaveProperty(key);
+      expect(translations.en, `en.${key}`).toHaveProperty(key);
+    }
   });
 });

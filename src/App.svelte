@@ -4,13 +4,15 @@
   import ComponentPalette from './components/ComponentPalette.svelte';
   import Grid from './components/Grid.svelte';
   import ResultPanel from './components/ResultPanel.svelte';
+  import LearningPanel from './components/LearningPanel.svelte';
   import { createCircuitStore } from './lib/circuit.svelte';
   import { validateCircuit } from './engine/validator';
+  import { buildLearningPack, type LearningPack } from './engine/learning';
   import { progressStore } from './lib/progress.svelte';
   import type { ComponentType, GridPosition, Level, SimulationResult } from './engine/types';
   import type { NodeSeed } from './lib/circuit-state';
 
-  import { initLanguage, t } from './lib/i18n';
+  import { initLanguage, t, type TranslationKey } from './lib/i18n';
 
   let currentLevelId = $state<string | null>(null);
   let selectedComponent = $state<ComponentType | null>(null);
@@ -29,6 +31,18 @@
 
   let isProcessing = $state(false);
   let mobileTab = $state<'grid' | 'panel'>('grid');
+  let practiceMode = $state(false);
+
+  const learningPack = $derived(level ? buildLearningPack(level) : null);
+  const failingIndex = $derived(
+    simulationResult?.status === 'incorrect' ? (simulationResult.failingCase?.index ?? null) : null,
+  );
+
+  function objectiveText(pack: LearningPack): string {
+    return t(pack.objectiveKey as TranslationKey, {
+      concept: t(pack.nameKey as TranslationKey),
+    });
+  }
 
   // Initialize on mount
   $effect(() => {
@@ -111,7 +125,7 @@
     // Simulate system verification delay (600ms)
     setTimeout(() => {
       simulationResult = validateCircuit(circuitStore.getCircuit(), level!);
-      if (simulationResult.status === 'passed') {
+      if (simulationResult.status === 'passed' && !practiceMode) {
         progressStore.completeLevel(level!.id, simulationResult.componentsUsed);
       }
       isProcessing = false;
@@ -210,6 +224,12 @@
               class="cyber-button-alt px-3 py-1.5 text-xs font-bold text-[var(--color-destructive)] border-[var(--color-destructive)]"
             >{t('ui.delete_wire')}</button>
           {/if}
+          <button
+            onclick={() => (practiceMode = !practiceMode)}
+            aria-pressed={practiceMode}
+            class="cyber-button-alt px-3 py-1.5 text-xs font-bold {practiceMode ? 'border-[var(--color-secondary)] text-[var(--color-secondary)]' : ''}"
+            title={t('learn.practice_active')}
+          >{t('learn.practice_toggle')}</button>
           <button 
             onclick={handleRun}
             class="cyber-button px-5 md:px-8 py-2 md:py-2 text-[var(--color-on-primary)] shadow-[0_0_15px_rgba(236,72,153,0.4)] text-xs md:text-sm font-black"
@@ -227,6 +247,17 @@
             selectedComponent={selectedComponent}
             onSelect={(c) => { selectedComponent = c; mobileTab = 'grid'; }}
           />
+
+          {#if learningPack}
+            {#key level.id}
+              <LearningPanel
+                level={level}
+                pack={learningPack}
+                failingIndex={failingIndex}
+                passed={simulationResult?.status === 'passed'}
+              />
+            {/key}
+          {/if}
 
           <div class="cyber-panel p-4 relative">
             <div class="absolute top-0 left-0 w-1 h-full bg-gradient-to-b from-[var(--color-primary)] to-transparent"></div>
@@ -270,6 +301,7 @@
             result={simulationResult} 
             level={level}
             onNext={goBack}
+            practice={practiceMode}
           />
         </div>
 
@@ -279,14 +311,21 @@
           <div class="absolute inset-0 pointer-events-none opacity-[0.05] bg-[linear-gradient(var(--color-secondary)_1px,transparent_1px),linear-gradient(90deg,var(--color-secondary)_1px,transparent_1px)] bg-[size:30px_30px] z-0"></div>
           <div class="absolute inset-0 pointer-events-none bg-[linear-gradient(rgba(18,16,16,0)_50%,rgba(0,0,0,0.5)_50%),linear-gradient(90deg,rgba(236,72,153,0.03),rgba(0,255,0,0.01),rgba(139,92,246,0.03))] bg-[length:100%_4px,3px_100%] z-0"></div>
           
-          {#if level.id.startsWith('t_')}
+          {#if learningPack}
             <div class="cyber-panel p-4 mb-4 relative z-20 shrink-0 bg-[rgba(15,23,42,0.9)] backdrop-blur-md border-[var(--color-secondary)]">
               <div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-[var(--color-secondary)] to-transparent"></div>
               <h3 class="text-xs font-bold text-[var(--color-secondary)] uppercase tracking-widest mb-1 font-heading flex items-center gap-2">
                 <span class="w-2 h-2 bg-[var(--color-secondary)] animate-pulse rounded-full shadow-[0_0_5px_var(--color-secondary)]"></span>
-                {t('ui.transmission')}
+                {t('learn.objective')}
+                <span class="ml-auto text-[9px] text-[var(--color-muted-foreground)] normal-case tracking-normal">{t(learningPack.nameKey as TranslationKey)}</span>
+                {#if practiceMode}
+                  <span class="text-[9px] border border-[var(--color-secondary)] text-[var(--color-secondary)] px-1.5 py-0.5">{t('learn.practice')}</span>
+                {/if}
               </h3>
-              <p class="text-sm text-[var(--color-foreground)] whitespace-pre-wrap leading-relaxed opacity-90 font-mono mt-2">{t(`desc.${level.id}` as any)}</p>
+              <p class="text-sm text-[var(--color-foreground)] whitespace-pre-wrap leading-relaxed opacity-90 font-mono mt-2">{objectiveText(learningPack)}</p>
+              {#if level.id.startsWith('t_')}
+                <p class="text-xs text-[var(--color-muted-foreground)] whitespace-pre-wrap leading-relaxed mt-2 font-mono">{t(`desc.${level.id}` as TranslationKey)}</p>
+              {/if}
             </div>
           {/if}
           

@@ -45,6 +45,9 @@ export const translations = {
     'result.next': 'LANJUTKAN',
     'result.retry': 'COBA LAGI',
     'result.mismatch': 'Output logika tidak sesuai',
+    'result.case_status': 'Status',
+    'result.case_passed': 'lulus',
+    'result.case_failed': 'gagal',
 
     // Progress storage
     'progress.recovered': 'Sebagian data progres lama tidak valid dan telah diabaikan.',
@@ -79,7 +82,90 @@ export const translations = {
     'desc.t_xor': 'Transmisi Sistem: Gerbang XOR (Exclusive OR). Output bernilai 1 HANYA JIKA kedua input BERBEDA (0 dan 1).',
     'desc.t_nand': 'Transmisi Sistem: Gerbang NAND. Ini adalah kebalikan dari AND. Output 0 HANYA JIKA kedua input 1.',
     'desc.t_nor': 'Transmisi Sistem: Gerbang NOR. Kebalikan dari OR. Output 1 HANYA JIKA kedua input 0.',
-    'desc.t_xnor': 'Transmisi Sistem: Gerbang XNOR. Kebalikan dari XOR. Output bernilai 1 HANYA JIKA kedua input SAMA (keduanya 0 atau keduanya 1).'
+    'desc.t_xnor': 'Transmisi Sistem: Gerbang XNOR. Kebalikan dari XOR. Output bernilai 1 HANYA JIKA kedua input SAMA (keduanya 0 atau keduanya 1).',
+
+    // Learning layer
+    'learn.objective': 'TUJUAN',
+    'learn.objective.gate': 'Bangun {concept} yang cocok dengan tabel kebenaran.',
+    'learn.objective.signal': 'Teruskan sinyal input ke output.',
+    'learn.evidence': 'Bukti belajar: kamu bisa memprediksi output tiap baris dan menjelaskan alasannya.',
+    'learn.reflection': 'Kamu baru saja membangun {concept}. Bandingkan lagi tabel kebenaran dengan rangkaianmu dan jelaskan tiap baris.',
+    'learn.reflection_title': 'REFLEKSI',
+    'learn.hints': 'PETUNJUK',
+    'learn.reveal_hint': 'BUKA PETUNJUK',
+    'learn.hint_stage': 'Petunjuk {current}/{total}',
+    'learn.hint.case': 'Lacak kasus ini: {inputs} → {expected}. Kalau rangkaianmu berbeda di sini, periksa susunan gerbangnya.',
+    'learn.hint.structure': 'Batas level ini {gates} gerbang dan kedalaman {depth}. Komponen yang tersedia: {components}. Bangun bertahap dari input ke output.',
+    'learn.hint.structure.wire': 'Level ini tidak butuh gerbang; cukup satu kabel dari input ke output.',
+    'learn.misconception': 'Kesalahan umum',
+    'learn.metrics_help': 'Komponen = gerbang yang dipakai (kabel dan I/O tidak dihitung). Kedalaman = rantai gerbang terpanjang dari input ke output.',
+    'learn.practice': 'MODE LATIHAN',
+    'learn.practice_active': 'Latihan aktif: hasil tidak disimpan.',
+    'learn.practice_toggle': 'LATIHAN',
+    'learn.cases': 'KASUS UJI',
+    'learn.expected_output': 'HARAPAN',
+    'learn.actual_output': 'HASIL',
+
+    'learn.concept.signal.name': 'jalur sinyal',
+    'learn.concept.signal.principle': 'Satu kabel meneruskan nilai input apa adanya ke output; 0 tetap 0, 1 tetap 1.',
+    'learn.concept.signal.misconception': 'Kabel bukan gerbang: nilainya tidak berubah di tengah jalur.',
+    'learn.concept.not.name': 'gerbang NOT',
+    'learn.concept.not.principle': 'NOT membalik satu sinyal: 0 menjadi 1, 1 menjadi 0.',
+    'learn.concept.not.misconception': 'NOT hanya punya satu input; dua kabel masuk ke NOT adalah rangkaian tidak valid.',
+    'learn.concept.and.name': 'gerbang AND',
+    'learn.concept.and.principle': 'AND menghasilkan 1 hanya ketika semua input bernilai 1.',
+    'learn.concept.and.misconception': 'AND bukan OR: satu input 1 saja belum cukup, keduanya harus 1.',
+    'learn.concept.or.name': 'gerbang OR',
+    'learn.concept.or.principle': 'OR menghasilkan 1 ketika paling sedikit satu input bernilai 1, termasuk saat keduanya 1.',
+    'learn.concept.or.misconception': 'OR tidak mengecualikan kasus dua-duanya 1; itu perilaku XOR.',
+    'learn.concept.xor.name': 'gerbang XOR',
+    'learn.concept.xor.principle': 'XOR menghasilkan 1 hanya ketika input berbeda: satu 1 dan satu 0.',
+    'learn.concept.xor.misconception': 'XOR bukan OR: saat kedua input 1, XOR menghasilkan 0.',
+    'learn.concept.nand.name': 'gerbang NAND',
+    'learn.concept.nand.principle': 'NAND adalah kebalikan AND: hasilnya 0 hanya ketika semua input 1.',
+    'learn.concept.nand.misconception': 'NAND bukan sekadar AND yang dibalik di akhir; periksa setiap baris tabel.',
+    'learn.concept.nor.name': 'gerbang NOR',
+    'learn.concept.nor.principle': 'NOR adalah kebalikan OR: hasilnya 1 hanya ketika semua input 0.',
+    'learn.concept.nor.misconception': 'NOR bukan NOT dari satu input; tentukan dulu hasil OR untuk semua input.',
+    'learn.concept.xnor.name': 'gerbang XNOR',
+    'learn.concept.xnor.principle': 'XNOR menghasilkan 1 ketika semua input sama: 00 atau 11.',
+    'learn.concept.xnor.misconception': 'XNOR juga 1 saat kedua input 0; jangan hanya memeriksa 11.',
+    'learn.concept.exclusion.name': 'fungsi A DAN BUKAN B',
+    'learn.concept.exclusion.principle': 'Output 1 hanya ketika A=1 dan B=0; setiap kasus B=1 menghasilkan 0.',
+    'learn.concept.exclusion.misconception': 'Ini bukan AND biasa: B harus 0, bukan 1.',
+    'learn.concept.converse-exclusion.name': 'fungsi B DAN BUKAN A',
+    'learn.concept.converse-exclusion.principle': 'Output 1 hanya ketika B=1 dan A=0; A=1 membuat output 0.',
+    'learn.concept.converse-exclusion.misconception': 'Arahnya terbalik dari A DAN BUKAN B: perhatikan input mana yang harus 0.',
+    'learn.concept.implication.name': 'implikasi A→B',
+    'learn.concept.implication.principle': 'A→B bernilai 0 hanya ketika A=1 dan B=0; semua baris lain bernilai 1.',
+    'learn.concept.implication.misconception': 'Implikasi tidak menuntut A=1; saat A=0 hasilnya tetap 1.',
+    'learn.concept.converse-implication.name': 'implikasi B→A',
+    'learn.concept.converse-implication.principle': 'B→A bernilai 0 hanya ketika B=1 dan A=0; semua baris lain bernilai 1.',
+    'learn.concept.converse-implication.misconception': 'Arah implikasi menentukan input mana yang menjadi syarat; jangan tertukar.',
+    'learn.concept.majority.name': 'fungsi mayoritas 3 input',
+    'learn.concept.majority.principle': 'Output 1 ketika paling sedikit dua dari tiga input bernilai 1.',
+    'learn.concept.majority.misconception': 'Satu input 1 belum mayoritas; butuh dua.',
+    'learn.concept.majority-nand.name': 'fungsi NAND mayoritas',
+    'learn.concept.majority-nand.principle': 'Kebalikan mayoritas: output 0 ketika paling sedikit dua input bernilai 1.',
+    'learn.concept.majority-nand.misconception': 'Tentukan dulu definisi mayoritas, baru balik hasilnya; jangan menebak per baris.',
+    'learn.concept.parity-odd.name': 'paritas ganjil (XOR 3 input)',
+    'learn.concept.parity-odd.principle': 'Output 1 ketika jumlah input bernilai 1 adalah ganjil (1 atau 3).',
+    'learn.concept.parity-odd.misconception': 'Tiga input 1 tetap ganjil; bukan hanya satu input 1.',
+    'learn.concept.parity-even.name': 'paritas genap (XNOR 3 input)',
+    'learn.concept.parity-even.principle': 'Output 1 ketika jumlah input bernilai 1 adalah genap (0 atau 2).',
+    'learn.concept.parity-even.misconception': 'Nol input 1 sudah genap; jangan abaikan baris 000.',
+    'learn.concept.mux.name': 'pemilih 2:1 (multiplexer)',
+    'learn.concept.mux.principle': 'Input A memilih: A=0 meneruskan C, A=1 meneruskan B.',
+    'learn.concept.mux.misconception': 'Selector bukan AND biasa: satu input diabaikan sepenuhnya.',
+    'learn.concept.gated-or.name': 'OR yang digerbangi',
+    'learn.concept.gated-or.principle': 'Output 1 ketika C=1 dan paling sedikit satu dari A atau B bernilai 1.',
+    'learn.concept.gated-or.misconception': 'C harus 1; A atau B saja tidak cukup.',
+    'learn.concept.gated-not.name': 'NOT yang digerbangi',
+    'learn.concept.gated-not.principle': 'Output 1 ketika C=0, atau ketika A dan B keduanya 1.',
+    'learn.concept.gated-not.misconception': 'Saat C=1 hasilnya tidak otomatis 0; periksa A dan B.',
+    'learn.concept.custom.name': 'fungsi khusus',
+    'learn.concept.custom.principle': 'Ikuti tabel kebenaran baris per baris, bukan pola yang terlihat mirip.',
+    'learn.concept.custom.misconception': 'Beberapa baris yang cocok belum membuktikan fungsi; semua baris harus cocok.'
   },
   en: {
     // UI
@@ -127,6 +213,9 @@ export const translations = {
     'result.next': 'PROCEED',
     'result.retry': 'RETRY',
     'result.mismatch': 'Logic output mismatch',
+    'result.case_status': 'Status',
+    'result.case_passed': 'passed',
+    'result.case_failed': 'failed',
 
     // Progress storage
     'progress.recovered': 'Some saved progress was invalid and has been ignored.',
@@ -161,7 +250,90 @@ export const translations = {
     'desc.t_xor': 'System Transmission: XOR Gate (Exclusive OR). Outputs 1 ONLY IF the inputs are DIFFERENT (0 and 1).',
     'desc.t_nand': 'System Transmission: NAND Gate. This is the inverse of AND. Outputs 0 ONLY IF both inputs are 1.',
     'desc.t_nor': 'System Transmission: NOR Gate. Inverse of OR. Outputs 1 ONLY IF both inputs are 0.',
-    'desc.t_xnor': 'System Transmission: XNOR Gate. Inverse of XOR. Outputs 1 ONLY IF both inputs are the SAME.'
+    'desc.t_xnor': 'System Transmission: XNOR Gate. Inverse of XOR. Outputs 1 ONLY IF both inputs are the SAME.',
+
+    // Learning layer
+    'learn.objective': 'OBJECTIVE',
+    'learn.objective.gate': 'Build the {concept} that matches the truth table.',
+    'learn.objective.signal': 'Carry the input signal to the output.',
+    'learn.evidence': 'Learning evidence: you can predict every row’s output and explain why.',
+    'learn.reflection': 'You just built the {concept}. Compare the truth table with your circuit and explain each row.',
+    'learn.reflection_title': 'REFLECTION',
+    'learn.hints': 'HINTS',
+    'learn.reveal_hint': 'REVEAL HINT',
+    'learn.hint_stage': 'Hint {current}/{total}',
+    'learn.hint.case': 'Trace this case: {inputs} → {expected}. If your circuit disagrees here, check the gate structure.',
+    'learn.hint.structure': 'This level’s budget is {gates} gates and depth {depth}. Available: {components}. Build in stages from input to output.',
+    'learn.hint.structure.wire': 'This level needs no gates; a single wire from input to output is enough.',
+    'learn.misconception': 'Common misconception',
+    'learn.metrics_help': 'Components = gates used (wires and I/O are excluded). Depth = longest gate chain from input to output.',
+    'learn.practice': 'PRACTICE MODE',
+    'learn.practice_active': 'Practice is on: results are not saved.',
+    'learn.practice_toggle': 'PRACTICE',
+    'learn.cases': 'TEST CASES',
+    'learn.expected_output': 'EXPECTED',
+    'learn.actual_output': 'ACTUAL',
+
+    'learn.concept.signal.name': 'signal path',
+    'learn.concept.signal.principle': 'A single wire carries the input value to the output unchanged: 0 stays 0, 1 stays 1.',
+    'learn.concept.signal.misconception': 'A wire is not a gate: the value does not change along the way.',
+    'learn.concept.not.name': 'NOT gate',
+    'learn.concept.not.principle': 'NOT inverts one signal: 0 becomes 1, 1 becomes 0.',
+    'learn.concept.not.misconception': 'NOT takes exactly one input; two wires into NOT is an invalid circuit.',
+    'learn.concept.and.name': 'AND gate',
+    'learn.concept.and.principle': 'AND outputs 1 only when every input is 1.',
+    'learn.concept.and.misconception': 'AND is not OR: one high input is not enough, both must be 1.',
+    'learn.concept.or.name': 'OR gate',
+    'learn.concept.or.principle': 'OR outputs 1 when at least one input is 1, including when both are 1.',
+    'learn.concept.or.misconception': 'OR does not exclude the both-1 case; that is XOR.',
+    'learn.concept.xor.name': 'XOR gate',
+    'learn.concept.xor.principle': 'XOR outputs 1 only when the inputs differ: one 1 and one 0.',
+    'learn.concept.xor.misconception': 'XOR is not OR: when both inputs are 1, XOR outputs 0.',
+    'learn.concept.nand.name': 'NAND gate',
+    'learn.concept.nand.principle': 'NAND is the inverse of AND: it outputs 0 only when every input is 1.',
+    'learn.concept.nand.misconception': 'NAND is not just AND with the final bit flipped; check every row of the table.',
+    'learn.concept.nor.name': 'NOR gate',
+    'learn.concept.nor.principle': 'NOR is the inverse of OR: it outputs 1 only when every input is 0.',
+    'learn.concept.nor.misconception': 'NOR is not NOT of a single input; work out OR for every row first.',
+    'learn.concept.xnor.name': 'XNOR gate',
+    'learn.concept.xnor.principle': 'XNOR outputs 1 when the inputs match: 00 or 11.',
+    'learn.concept.xnor.misconception': 'XNOR is also 1 when both inputs are 0; do not only check 11.',
+    'learn.concept.exclusion.name': 'A AND NOT B function',
+    'learn.concept.exclusion.principle': 'Output 1 only when A=1 and B=0; every row with B=1 gives 0.',
+    'learn.concept.exclusion.misconception': 'This is not plain AND: B must be 0, not 1.',
+    'learn.concept.converse-exclusion.name': 'B AND NOT A function',
+    'learn.concept.converse-exclusion.principle': 'Output 1 only when B=1 and A=0; A=1 forces the output to 0.',
+    'learn.concept.converse-exclusion.misconception': 'This is the mirror of A AND NOT B: watch which input must be 0.',
+    'learn.concept.implication.name': 'A→B implication',
+    'learn.concept.implication.principle': 'A→B is 0 only when A=1 and B=0; every other row is 1.',
+    'learn.concept.implication.misconception': 'Implication does not require A=1; when A=0 the output is still 1.',
+    'learn.concept.converse-implication.name': 'B→A implication',
+    'learn.concept.converse-implication.principle': 'B→A is 0 only when B=1 and A=0; every other row is 1.',
+    'learn.concept.converse-implication.misconception': 'The direction decides which input is the condition; do not swap them.',
+    'learn.concept.majority.name': '3-input majority function',
+    'learn.concept.majority.principle': 'Output 1 when at least two of the three inputs are 1.',
+    'learn.concept.majority.misconception': 'One high input is not a majority; it takes two.',
+    'learn.concept.majority-nand.name': 'majority NAND function',
+    'learn.concept.majority-nand.principle': 'Inverse majority: output 0 when at least two inputs are 1.',
+    'learn.concept.majority-nand.misconception': 'Define majority first, then invert it; do not guess row by row.',
+    'learn.concept.parity-odd.name': 'odd parity (3-input XOR)',
+    'learn.concept.parity-odd.principle': 'Output 1 when the number of high inputs is odd (1 or 3).',
+    'learn.concept.parity-odd.misconception': 'Three high inputs is still odd; it is not only one high input.',
+    'learn.concept.parity-even.name': 'even parity (3-input XNOR)',
+    'learn.concept.parity-even.principle': 'Output 1 when the number of high inputs is even (0 or 2).',
+    'learn.concept.parity-even.misconception': 'Zero high inputs is even; do not skip the 000 row.',
+    'learn.concept.mux.name': '2:1 selector (multiplexer)',
+    'learn.concept.mux.principle': 'Input A selects: A=0 passes C, A=1 passes B.',
+    'learn.concept.mux.misconception': 'A selector is not a plain AND: one input is ignored completely.',
+    'learn.concept.gated-or.name': 'gated OR',
+    'learn.concept.gated-or.principle': 'Output 1 when C=1 and at least one of A or B is 1.',
+    'learn.concept.gated-or.misconception': 'C must be 1; A or B alone is not enough.',
+    'learn.concept.gated-not.name': 'gated NOT',
+    'learn.concept.gated-not.principle': 'Output 1 when C=0, or when A and B are both 1.',
+    'learn.concept.gated-not.misconception': 'When C=1 the output is not automatically 0; check A and B.',
+    'learn.concept.custom.name': 'custom function',
+    'learn.concept.custom.principle': 'Follow the truth table row by row instead of a pattern that looks similar.',
+    'learn.concept.custom.misconception': 'A few matching rows do not prove the function; every row must match.'
   }
 };
 
@@ -180,7 +352,20 @@ export function initLanguage() {
   // Kept for backward compatibility if called, though no longer strictly needed
 }
 
-export function t(key: keyof typeof translations['en']): string {
+export type TranslationKey = keyof typeof translations['en'];
+
+/**
+ * Looks up a string and fills `{name}` placeholders from `params`. A missing
+ * param is left as-is so a broken key is visible in the UI instead of silently
+ * rendering `undefined`.
+ */
+export function t(key: TranslationKey, params?: Record<string, string | number>): string {
   const langObj = translations[currentLang as keyof typeof translations] || translations['en'];
-  return langObj[key] || translations['en'][key] || key;
+  const template = langObj[key] || translations['en'][key] || key;
+
+  if (!params) return template;
+
+  return template.replace(/\{(\w+)\}/g, (placeholder, name: string) =>
+    Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : placeholder,
+  );
 }
