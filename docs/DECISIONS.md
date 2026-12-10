@@ -30,7 +30,7 @@ The level catalog lives only in `src/data/levels.ts`. Counted from that file:
 | Group | Count | Ids |
 |---|---|---|
 | Tutorial | 8 | `t_*` |
-| Gerbang Dasar | 50 | `gd_0` … `gd_49` |
+| Gerbang Dasar | 50 | `gd_0` … `gd_47` (order 1–48) + `gd_extra_1` (order 49) + `gd_extra_2` (order 50) |
 | Kombinasi Logika | 20 | `l3` (order 1) + `kl_0` … `kl_18` |
 | **Total** | **78** | |
 
@@ -166,3 +166,27 @@ cannot describe a function the level no longer asks for.
 picks the first failing case, or the output-1 row with the fewest high inputs
 when no run has failed yet. `i18n.test.ts` asserts every level's packet keys
 exist in both languages, so adding a concept without its strings fails CI.
+
+---
+
+## D-08 — `par.maxTicks` is the depth budget; seeded nodes are undeletable
+
+**Status:** accepted (2026-12-10)
+
+Two clarifications that were true in code but nowhere written down:
+
+1. `par.maxTicks` was originally an unused field. It is now the **logic-depth**
+   budget: the longest gate chain between input and output must not exceed it.
+   It is displayed next to `depth` in the result panel and used by hint stage
+   3. Because `depth ≤ componentsUsed` on every current level, the component
+   budget binds first; `maxTicks` only bites on deliberately deep-and-narrow
+   solutions.
+2. Seeded `INPUT`/`OUTPUT` nodes are part of the level definition and cannot
+   be removed. The reducer (`circuit-state.ts`) returns the state unchanged
+   for those ids, and the board explains the refusal instead of letting the
+   player break the circuit and discover it only at EXECUTE time.
+
+**Consequences:** do not rename `maxTicks` in the catalog without migrating
+the meaning everywhere it is read (result panel, hints, docs). Adding a
+removable fixed-node concept would need a level-level flag, not just a type
+check.

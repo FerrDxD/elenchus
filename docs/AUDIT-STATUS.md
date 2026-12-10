@@ -12,7 +12,7 @@ Status yang dipakai:
   dihasilkan dari repo ini.
 - **open** — belum dikerjakan.
 
-Terakhir diperbarui: 2026-12-10 (gelombang pertama: M0 → M1 → M2; M3 loop belajar).
+Terakhir diperbarui: 2026-12-10 (gelombang pertama: M0 → M1 → M2; M3 loop belajar; M5 aksesibilitas).
 
 ## Ringkasan
 
@@ -24,7 +24,7 @@ Terakhir diperbarui: 2026-12-10 (gelombang pertama: M0 → M1 → M2; M3 loop be
 | F-04 par/ticks menyesatkan | **fixed** | `componentsUsed` + `depth` menggantikan `ticks`; label "Kedalaman Logika" |
 | F-05 hapus kabel & undo/redo tidak ada | **fixed** | Kabel bisa dipilih/dihapus, undo/redo + reset, test reducer |
 | F-06 tidak ada test aplikasi | **fixed** | 80 kasus di 8 berkas (`vitest` dev-only, termasuk 18 kasus gerbang kontras di `src/theme.test.ts`), CI `.github/workflows/ci.yml` |
-| F-07 aksesibilitas papan | **partial** | Fokus, `role`, `aria-pressed`, keyboard, hit band 24px; audit AT runtime belum |
+| F-07 aksesibilitas papan | **fixed** (pass NVDA/VoiceOver langsung masih disarankan) | Keyboard penuh termasuk penempatan (cursor papan), Circuit Outline teks, node tetap tak terhapus, kontras terukur `theme.test.ts`, nol warning svelte-check termasuk suppression beralasan |
 | F-08 umpan balik belajar dangkal | **fixed** (evaluasi pemain terbuka) | Objective per level, tabel semua kasus (harapan vs hasil), hint 3 tahap, miskonsepsi, refleksi, mode latihan — lihat catatan M3 di bawah |
 | F-09 dokumentasi tidak konsisten | **fixed** | 78 level di README/ARCHITECTURE, versi 0.1.0 di `SECURITY.md` |
 | S-01 permukaan data kecil | **open** (dijaga) | Tanpa akun/analytics; privacy notice belum ada |
@@ -69,16 +69,41 @@ memilih "node sumber → node tujuan", bukan "port keluaran → port masukan".
 Kontrak arity membuat hasilnya benar (tidak bisa lagi menyambung dua kabel ke
 `NOT`), tetapi pengalaman menyambung belum menjelaskan port. Itu pekerjaan M3/M4.
 
-### F-07 — aksesibilitas
+### F-07 — aksesibilitas (M5 selesai 2026-12-10)
 
-Sudah: setiap node dan kabel adalah `role="button"` yang bisa difokus, punya
-`aria-label`, `aria-pressed`, handler `Enter`/`Space`, `Delete`/`Backspace`, dan
-focus ring. Kabel punya area klik 24px + rect pembatas supaya bisa diketuk dan
-difokus. Status progres diumumkan lewat `aria-live`.
+- Node dan kabel: `role="button"` fokus, `aria-label` deskriptif (label level
+  untuk I/O + penanda `fixed`), `aria-pressed`, `Enter`/`Space`,
+  `Delete`/`Backspace`, focus ring yang digambar untuk SVG (tak bisa
+  `outline`). Kabel: area klik 24px + rect pembatas.
+- **Keyboard penuh**: container papan bisa difokus; tombol panah memindahkan
+  cursor sel (digambar putus-putus, diumumkan `aria-live` berisi kolom/baris/
+  isi sel), `Enter` menempatkan gerbang terpilih atau memulai/melanjutkan
+  kabel, `Delete` menghapus isi sel. Terverifikasi di browser: `t_and`
+  diselesaikan murni keyboard (fokus pindah lewat tombol, penempatan,
+  3 kabel, eksekusi) sampai `passed`.
+- **Circuit Outline** (`CircuitOutline.svelte`): struktur rangkaian sebagai
+  daftar teks — komponen dengan tipe, label, posisi kolom/baris, dan tombol
+  hapus (node tetap diganti lencana `FIXED`), kabel dengan pilih/hapus.
+- **Node tetap**: reducer menolak menghapus INPUT/OUTPUT seed; UI menampilkan
+  penjelasan, bukan kegagalan diam-diam saat eksekusi.
+- **Non-warna**: kabel terpilih melebar + putus-putus; cursor putus-putus;
+  baris hasil `✓`/`✗` + teks SR; node tetap berlabel teks.
+- **Kontras**: pasangan teks ≥4.5:1 dan grafik papan ≥3:1 diukur dan dijaga
+  `src/theme.test.ts` (18 kasus). Token yang hilang (V-01 di dokumen
+  verifikasi) sudah didefinisikan di `src/app.css` dan dijaga test yang sama
+  agar setiap `var(--…)` yang dirujuk pasti ada.
+- **Reduced motion**: satu blok `prefers-reduced-motion` di `app.css`
+  menonaktifkan animasi tak hingga dan transisi.
+- **Reflow**: tidak ada overflow horizontal halaman pada 720×450 (≈200% zoom),
+  390×844, dan 1440×900; papan scroll di containernya sendiri.
+- **Suppression**: `npm run check` melaporkan 0 warning. Dua `svelte-ignore`
+  di container papan (tabindex + interaksi pada elemen non-interaktif)
+  beralasan di komentar sumbernya: pola roving-cursor memang butuh itu, dan
+  setiap operasinya punya jalur setara lewat tombol per-node dan Outline.
 
-Belum: pengukuran kontras warna, uji screen reader nyata, dan urutan fokus yang
-panjang di papan besar. `docs/QUALITY-BAR.md` menyatakan ini eksplisit sebagai
-kerja M5, jadi jangan klaim AA sebelum ada hasil audit.
+Belum: pass langsung dengan NVDA/VoiceOver oleh manusia. Struktur a11y tree
+Chrome + playthrough keyboard adalah bukti terkuat yang bisa dihasilkan di
+lingkungan ini; jangan klaim sertifikasi AA sebelum itu.
 
 ### F-08 — umpan balik (M3 selesai 2026-12-10)
 

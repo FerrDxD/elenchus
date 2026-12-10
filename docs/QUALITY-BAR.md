@@ -27,9 +27,9 @@ A change is done when **all** of these hold:
 | Metric | Value |
 |---|---|
 | Levels | 78 (Tutorial 8, Gerbang Dasar 50, Kombinasi Logika 20) |
-| Unit tests | 114 cases across 9 files (engine 65 = graph 16 + simulator 9 + validator 9 + learning 31, catalog 2, storage 11, reducer 10, i18n 8, theme 18 = 2 plain + 16 parameterised contrast pairs) |
+| Unit tests | 125 cases across 10 files (engine 65 = graph 16 + simulator 9 + validator 9 + learning 31, catalog 2, storage 11, reducer 11, cursor 7, i18n 10, theme 18 = 2 plain + 16 parameterised contrast pairs) |
 | Type check | 0 errors, 0 warnings |
-| JS bundle | 157 kB raw / ~38 kB gzip |
+| JS bundle | 165 kB raw / ~40 kB gzip |
 | CSS bundle | 68 kB raw / ~12 kB gzip |
 | Learning content | Every level derives its objective, principle, misconception, hint ladder and reflection from its own truth table (`src/engine/learning.ts`); the i18n test fails if any level lacks a packet in either language |
 | Runtime network calls | none (fully client-side; only static assets) |
@@ -51,19 +51,33 @@ that fails when it regresses.
 
 ## Accessibility
 
-The interaction layer currently aims at WCAG 2.2 AA:
+The interaction layer targets WCAG 2.2 AA (M5):
 
-- Every board node and wire is a focusable `role="button"` with an `aria-label`,
-  `aria-pressed`, a keyboard handler, and a visible focus indicator.
-- The board container is labelled; status changes (progress recovered/reset)
-  are announced through `role="status"` / `aria-live`.
+- Every board node and wire is a focusable `role="button"` with a descriptive
+  `aria-label` (level labels for I/O, e.g. "INPUT A (in1), fixed"), `aria-pressed`,
+  a keyboard handler, and a visible focus indicator.
+- The whole board is operable without a pointer: the board container takes
+  focus, arrow keys move a dashed cursor cell, `Enter`/`Space` places the
+  selected component or starts/continues a wire, `Delete` removes at the
+  cursor. The cursor cell (column, row, occupant) is announced via
+  `aria-live`. Verified in-browser by solving `t_and` with keyboard only.
+- A text **Circuit Outline** lists every component (type, level label,
+  column/row, fixed badge) and every wire, with select/delete controls, so the
+  circuit can be inspected and edited without tracing the canvas.
+- Seeded INPUT/OUTPUT nodes cannot be removed (reducer-level guard); trying
+  shows an explanation instead of silently breaking the board.
+- Selection and status are never colour-only: selected wires are widened and
+  dashed, the cursor is dashed, result rows carry ✓/✗ plus screen-reader text.
+- Status changes (progress recovered/reset, cursor moves, refusals) are
+  announced through `role="status"` / `aria-live`.
 - Every animation honours `prefers-reduced-motion`: one block in `src/app.css`
   collapses infinite loops (`animate-scanline`, `animate-pulse-fast`,
   `animate-pulse`, `animate-spin`) and transitions to near-instant. State
   changes still happen, they just no longer move.
-- Colour contrast is measured for the pairs listed below and gated by
-  `src/theme.test.ts`. A full screen-reader audit has **not** been run; that is
-  still M5 work, so AA conformance is not claimed here.
+- Colour contrast is measured for the pairs gated by `src/theme.test.ts`
+  (text pairs ≥ 4.5:1, board graphics ≥ 3:1). Verified against the
+  accessibility tree and a keyboard-only playthrough in Chrome; a dedicated
+  NVDA/VoiceOver pass is still recommended before claiming certified AA.
 
 ### Measured contrast (WCAG 2.x relative luminance)
 
