@@ -53,7 +53,7 @@
           </span>
         {:else}
           <button
-            class="ml-auto cyber-button-alt px-2 py-0.5 text-[10px]"
+            class="ml-auto cyber-button-alt px-2 py-0.5 min-h-9 min-w-9 text-[10px]"
             aria-label={t('a11y.remove_node', { name })}
             onclick={() => onNodeRemove(node.id)}
           >
@@ -85,7 +85,7 @@
             {from} → {to}
           </button>
           <button
-            class="cyber-button-alt px-2 py-0.5 text-[10px] {selected ? 'border-[var(--color-on-accent)] text-[var(--color-on-accent)]' : ''}"
+            class="cyber-button-alt px-2 py-0.5 min-h-9 min-w-9 text-[10px] {selected ? 'border-[var(--color-on-accent)] text-[var(--color-on-accent)]' : ''}"
             aria-label={`${t('ui.delete_wire')}: ${from} → ${to}`}
             onclick={() => onWireRemove(wire.id)}
           >

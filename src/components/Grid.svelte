@@ -2,6 +2,8 @@
   import type { Level, GridPosition, ComponentType, CircuitNode, CircuitWire } from '../engine/types';
   import { t, type TranslationKey } from '../lib/i18n';
   import { clampCursor, isFixedNode, moveCursor, nodeAt } from '../lib/board-cursor';
+  import { previewWire } from '../lib/wire-preview';
+  import { GATE_ARITY } from '../engine/graph';
   import Node from './Node.svelte';
   import Wire from './Wire.svelte';
 
@@ -16,7 +18,9 @@
     onWireSelect,
     selectedComponent,
     selectedWireId,
-    disabled = false
+    disabled = false,
+    highlight = null,
+    completed = false
   } = $props<{
     level: Level;
     nodes: CircuitNode[];
@@ -29,6 +33,10 @@
     selectedComponent: ComponentType | null;
     selectedWireId: string | null;
     disabled?: boolean;
+    /** Nodes/wires on the last run's signal path, or null before any run. */
+    highlight?: { nodeIds: string[]; wireIds: string[] } | null;
+    /** True after a passing run: plays the one-shot completion glow. */
+    completed?: boolean;
   }>();
 
   const CELL_SIZE = 60;
@@ -93,6 +101,45 @@
   function nodeNameById(id: string): string {
     return nodeDisplayName(nodes.find((node: CircuitNode) => node.id === id)) || id;
   }
+
+  const highlightNodeSet = $derived(new Set(highlight?.nodeIds ?? []));
+  const highlightWireSet = $derived(new Set(highlight?.wireIds ?? []));
+
+  // Live wire preview (M4): while a wire is being drawn, tell the player
+  // immediately whether the hovered/cursor cell can accept it.
+  const previewTarget = $derived.by(() => {
+    if (!drawingWireFrom || !mousePos) return null;
+    return nodeAt(nodes, {
+      x: Math.floor(mousePos.x / CELL_SIZE),
+      y: Math.floor(mousePos.y / CELL_SIZE),
+    });
+  });
+  const preview = $derived(
+    previewTarget && drawingWireFrom
+      ? previewWire({ nodes, wires }, drawingWireFrom, previewTarget.id)
+      : null,
+  );
+  const previewText = $derived.by(() => {
+    if (!previewTarget || !preview || !drawingWireFrom) return null;
+    switch (preview.reason) {
+      case 'ok':
+        return t('preview.ok', {
+          from: nodeNameById(drawingWireFrom),
+          to: nodeDisplayName(previewTarget),
+        });
+      case 'self':
+        return t('preview.self');
+      case 'duplicate':
+        return t('preview.duplicate');
+      case 'target-full':
+        return t('preview.full', {
+          name: nodeDisplayName(previewTarget),
+          max: GATE_ARITY[previewTarget.type].max,
+        });
+      default:
+        return null;
+    }
+  });
 
   function handleGridPointerDown(e: PointerEvent) {
     if (disabled) return;
@@ -313,10 +360,10 @@
        (node, wire) is its own focusable `role="button"` with keyboard
        handlers, so this container does not need to pretend to be a widget. -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <svg 
-    width={gridWidth} 
-    height={gridHeight} 
-    class="block touch-none"
+  <svg
+    width={gridWidth}
+    height={gridHeight}
+    class="block touch-none {completed ? 'board-complete' : ''}"
     onpointerdown={handleGridPointerDown}
     onpointermove={handlePointerMove}
   >
@@ -382,23 +429,23 @@
         <Wire 
           start={getPortCoords(wire.fromNodeId)} 
           end={getPortCoords(wire.toNodeId)} 
-          active={false}
+          active={highlightWireSet.has(wire.id)}
           selected={selectedWireId === wire.id}
         />
       </g>
     {/each}
 
-    <!-- Drawing wire feedback -->
+    <!-- Drawing wire feedback: colour follows the preview verdict -->
     {#if drawingWireFrom && mousePos}
-      <line 
-        x1={getPortCoords(drawingWireFrom).x} 
-        y1={getPortCoords(drawingWireFrom).y} 
-        x2={mousePos.x} 
-        y2={mousePos.y} 
-        stroke="var(--signal-on)" 
-        stroke-width="2" 
+      <line
+        x1={getPortCoords(drawingWireFrom).x}
+        y1={getPortCoords(drawingWireFrom).y}
+        x2={mousePos.x}
+        y2={mousePos.y}
+        stroke={preview && !preview.ok ? 'var(--color-destructive)' : 'var(--signal-on)'}
+        stroke-width="2"
         stroke-dasharray="6,4"
-        class="glow-effect-strong animate-pulse"
+        class={preview?.ok ? 'glow-effect-strong' : ''}
       />
     {/if}
 
@@ -429,10 +476,47 @@
           stroke-dasharray="4,3"
           opacity="0"
         />
+        {#if previewTarget?.id === node.id && preview}
+          <rect
+            x="3"
+            y="3"
+            width={CELL_SIZE - 6}
+            height={CELL_SIZE - 6}
+            rx="6"
+            fill="none"
+            stroke={preview.ok ? 'var(--signal-on)' : 'var(--color-destructive)'}
+            stroke-width="2"
+            stroke-dasharray="6,4"
+            pointer-events="none"
+            aria-hidden="true"
+          />
+        {/if}
+        {#if highlightNodeSet.has(node.id)}
+          <rect
+            x="5"
+            y="5"
+            width={CELL_SIZE - 10}
+            height={CELL_SIZE - 10}
+            rx="8"
+            fill="none"
+            stroke="var(--color-accent)"
+            stroke-width="2"
+            pointer-events="none"
+            aria-hidden="true"
+          />
+        {/if}
         <Node type={node.type} size={CELL_SIZE} label={node.ioId || ''} />
       </g>
     {/each}
   </svg>
+  {#if previewText}
+    <div
+      class="absolute bottom-2 left-2 z-30 cyber-panel px-3 py-1.5 text-xs font-mono bg-[rgba(15,23,42,0.95)] {preview?.ok ? 'text-[var(--color-accent)] border-[var(--color-accent)]' : 'text-[var(--color-destructive)] border-[var(--color-destructive)]'}"
+      role="status"
+    >
+      {previewText}
+    </div>
+  {/if}
 </div>
 
 <style>
@@ -457,5 +541,23 @@
   .board:focus-visible .board-cursor {
     stroke-opacity: 1;
     stroke-width: 3;
+  }
+
+  /* One-shot completion glow (M4). The reduced-motion blocks collapse this
+     to a near-instant state change, per WCAG Animation from Interactions. */
+  .board-complete {
+    animation: board-complete 0.7s ease-out 1;
+  }
+
+  @keyframes board-complete {
+    0% {
+      filter: drop-shadow(0 0 0 rgba(245, 158, 11, 0));
+    }
+    40% {
+      filter: drop-shadow(0 0 18px rgba(245, 158, 11, 0.55));
+    }
+    100% {
+      filter: drop-shadow(0 0 0 rgba(245, 158, 11, 0));
+    }
   }
 </style>

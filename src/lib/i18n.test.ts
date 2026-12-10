@@ -62,6 +62,13 @@ describe('translations', () => {
     }
   });
 
+  it('has a message for every wire-preview reason', () => {
+    for (const reason of ['ok', 'self', 'duplicate', 'full']) {
+      expect(translations.id, `id.preview.${reason}`).toHaveProperty(`preview.${reason}`);
+      expect(translations.en, `en.preview.${reason}`).toHaveProperty(`preview.${reason}`);
+    }
+  });
+
   it('has no dead keys left behind by removed metrics', () => {
     // `result.ticks` was the old misleading cycles label; it must not return.
     expect(translations.id).not.toHaveProperty('result.ticks');

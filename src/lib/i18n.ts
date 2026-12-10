@@ -41,6 +41,13 @@ export const translations = {
     'a11y.no_wires': 'Belum ada kabel.',
     'a11y.remove_node': 'Hapus {name}',
     'a11y.position': 'kolom {col}, baris {row}',
+    'preview.ok': 'Koneksi valid: {from} → {to}',
+    'preview.self': 'Komponen tidak bisa menyambung ke dirinya sendiri.',
+    'preview.duplicate': 'Koneksi itu sudah ada.',
+    'preview.full': '{name} sudah menerima {max} kabel masuk.',
+    'ui.settings': 'PENGATURAN',
+    'ui.sound': 'Suara',
+    'ui.reduce_motion': 'Kurangi Gerakan',
     
     // Result Panel
     'result.success': 'SISTEM TERTEMBUS',
@@ -221,6 +228,13 @@ export const translations = {
     'a11y.no_wires': 'No wires yet.',
     'a11y.remove_node': 'Remove {name}',
     'a11y.position': 'column {col}, row {row}',
+    'preview.ok': 'Valid connection: {from} → {to}',
+    'preview.self': 'A component cannot connect to itself.',
+    'preview.duplicate': 'That connection already exists.',
+    'preview.full': '{name} already has its {max} incoming wires.',
+    'ui.settings': 'SETTINGS',
+    'ui.sound': 'Sound',
+    'ui.reduce_motion': 'Reduce Motion',
 
     // Result Panel
     'result.success': 'SYSTEM BREACHED',

@@ -8,6 +8,8 @@
   import CircuitOutline from './components/CircuitOutline.svelte';
   import { createCircuitStore } from './lib/circuit.svelte';
   import { validateCircuit } from './engine/validator';
+  import { signalPath } from './lib/signal-path';
+  import { playCue, setSoundEnabled } from './lib/sound';
   import { buildLearningPack, type LearningPack } from './engine/learning';
   import { progressStore } from './lib/progress.svelte';
   import type { ComponentType, GridPosition, Level, SimulationResult } from './engine/types';
@@ -33,6 +35,35 @@
   let isProcessing = $state(false);
   let mobileTab = $state<'grid' | 'panel'>('grid');
   let practiceMode = $state(false);
+
+  // Player preferences (M4): synthesized sound cues and an in-app
+  // reduced-motion switch. Stored as plain flags; absence means off.
+  function storedPref(key: string): boolean {
+    try {
+      return localStorage.getItem(key) === '1';
+    } catch {
+      return false;
+    }
+  }
+  let soundOn = $state(storedPref('elenchus_sound'));
+  let reduceMotion = $state(storedPref('elenchus_reduce_motion'));
+  $effect(() => {
+    setSoundEnabled(soundOn);
+    try {
+      localStorage.setItem('elenchus_sound', soundOn ? '1' : '0');
+    } catch {}
+  });
+  $effect(() => {
+    try {
+      localStorage.setItem('elenchus_reduce_motion', reduceMotion ? '1' : '0');
+    } catch {}
+  });
+
+  const signalHighlight = $derived.by(() => {
+    if (!simulationResult) return null;
+    const path = signalPath(circuitStore.getCircuit());
+    return { nodeIds: [...path.nodeIds], wireIds: [...path.wireIds] };
+  });
 
   const learningPack = $derived(level ? buildLearningPack(level) : null);
   const failingIndex = $derived(
@@ -78,21 +109,25 @@
   function handleNodeAdd(type: ComponentType, position: GridPosition) {
     circuitStore.addNode(type, position);
     simulationResult = null;
+    playCue('place');
   }
 
   function handleNodeRemove(id: string) {
     circuitStore.removeNode(id);
     simulationResult = null;
+    playCue('remove');
   }
 
   function handleWireAdd(from: string, to: string, path: GridPosition[]) {
     circuitStore.addWire(from, to, path);
     simulationResult = null;
+    playCue('connect');
   }
 
   function handleWireRemove(id: string) {
     circuitStore.removeWire(id);
     simulationResult = null;
+    playCue('remove');
   }
 
   function deleteSelectedWire() {
@@ -126,6 +161,7 @@
     // Simulate system verification delay (600ms)
     setTimeout(() => {
       simulationResult = validateCircuit(circuitStore.getCircuit(), level!);
+      playCue(simulationResult.status === 'passed' ? 'pass' : 'fail');
       if (simulationResult.status === 'passed' && !practiceMode) {
         progressStore.completeLevel(level!.id, simulationResult.componentsUsed);
       }
@@ -136,6 +172,26 @@
   function goBack() {
     if (isProcessing) return;
     currentLevelId = null;
+  }
+
+  // PROCEED after a pass goes to the next level in the campaign
+  // (same group, then the first level of the next group), not back to the menu.
+  function proceed() {
+    if (!level || isProcessing) return;
+    const sameGroupNext = levels.find(
+      (entry) => entry.group === level.group && entry.order === level.order + 1,
+    );
+    if (sameGroupNext) {
+      startLevel(sameGroupNext.id);
+      return;
+    }
+    const groups = [...new Set(levels.map((entry) => entry.group))];
+    const nextGroup = groups[groups.indexOf(level.group) + 1];
+    const firstOfNext = nextGroup
+      ? levels.find((entry) => entry.group === nextGroup && entry.order === 1)
+      : undefined;
+    if (firstOfNext) startLevel(firstOfNext.id);
+    else goBack();
   }
 
   $effect(() => {
@@ -172,7 +228,7 @@
   }
 </script>
 
-<main class="min-h-dvh text-[var(--color-foreground)] bg-[var(--color-background)] selection:bg-[var(--color-primary)] selection:text-white">
+<main class="min-h-dvh text-[var(--color-foreground)] bg-[var(--color-background)] selection:bg-[var(--color-primary)] selection:text-white {reduceMotion ? 'reduce-motion' : ''}">
   {#if progressNotice}
     <div class="fixed top-4 left-1/2 -translate-x-1/2 z-[60] cyber-panel px-4 py-3 border-l-4 border-[var(--color-accent)] bg-[rgba(15,23,42,0.95)] backdrop-blur flex items-center gap-3 max-w-md" role="status">
       <p class="text-xs font-mono text-[var(--color-foreground)]">{t(progressNotice as Parameters<typeof t>[0])}</p>
@@ -308,10 +364,27 @@
             onWireRemove={handleWireRemove}
           />
 
+          <div class="cyber-panel p-4 relative">
+            <div class="absolute top-0 left-0 w-1 h-full bg-gradient-to-b from-[var(--color-muted-foreground)] to-transparent"></div>
+            <h3 class="text-xs font-bold text-[var(--color-muted-foreground)] uppercase tracking-widest mb-3 font-heading pl-2">{t('ui.settings')}</h3>
+            <div class="flex flex-wrap gap-2 pl-2">
+              <button
+                class="cyber-button-alt px-3 py-2 min-h-9 text-[10px] font-bold uppercase tracking-widest"
+                aria-pressed={soundOn}
+                onclick={() => (soundOn = !soundOn)}
+              >{t('ui.sound')}</button>
+              <button
+                class="cyber-button-alt px-3 py-2 min-h-9 text-[10px] font-bold uppercase tracking-widest"
+                aria-pressed={reduceMotion}
+                onclick={() => (reduceMotion = !reduceMotion)}
+              >{t('ui.reduce_motion')}</button>
+            </div>
+          </div>
+
           <ResultPanel 
             result={simulationResult} 
             level={level}
-            onNext={goBack}
+            onNext={proceed}
             practice={practiceMode}
           />
         </div>
@@ -348,6 +421,8 @@
               selectedComponent={selectedComponent}
               selectedWireId={circuitStore.selectedWireId}
               disabled={isProcessing}
+              highlight={signalHighlight}
+              completed={simulationResult?.status === 'passed'}
               onNodeAdd={handleNodeAdd}
               onNodeRemove={handleNodeRemove}
               onWireAdd={handleWireAdd}
