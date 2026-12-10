@@ -3,22 +3,43 @@
 :root {
   --color-primary: #EC4899;
   --color-on-primary: #000000;
-  --color-secondary: #8B5CF6;
+  /* Was #8B5CF6, which measured 4.22:1 on --color-background and failed the
+     4.5:1 floor while carrying real content (truth-table output column,
+     "Tersedia" status, cyber-button-alt labels). #A78BFA measures 6.55:1 on
+     --color-background and 6.51:1 on --color-card. Same violet family, so the
+     identity is preserved. */
+  --color-secondary: #A78BFA;
   --color-on-secondary: #000000;
   --color-accent: #F59E0B;
+  --color-on-accent: #241A00;
+  --color-destructive: #F87171;
   --color-background: #0F172A;
   --color-foreground: #F8FAFC;
+  --color-muted-foreground: #94A3B8;
   --color-card: #111827;
   --color-muted: #1E293B;
   --color-border: #334155;
   --color-ring: #EC4899;
-  
+
   --grid-color: rgba(30, 41, 59, 0.4);
   --signal-off: #1E293B;
   --signal-on: #EC4899;
   --signal-on-glow: rgba(236, 72, 153, 0.6);
   --node-border: #8B5CF6;
   --node-bg: rgba(15, 23, 42, 0.9);
+  /* Idle wire stroke. The old hard-coded rgba(14,165,233,0.2) composited to
+     about 1.4:1 against the board, so a wire the player had just drawn was
+     nearly invisible until they selected it. 0.65 measures 3.42:1, clearing
+     the 3:1 non-text floor, and is gated in src/theme.test.ts. */
+  --wire-idle: rgba(14, 165, 233, 0.65);
+  /* Backdrop the wires are drawn on: the Grid container's own fill over the
+     page card. Kept as a token so the wire-contrast measurement in
+     src/theme.test.ts has the real surface, not a guess. */
+  --board-surface: rgba(15, 23, 42, 0.8);
+  /* Ink for the gate glyphs drawn by Node.svelte (`&`, `>=`, `=1`) and the
+     INPUT/OUTPUT labels. Same value as --color-foreground today; kept
+     separate so a future node-surface change cannot silently blind them. */
+  --text-color: #F8FAFC;
 }
 
 body {
@@ -115,4 +136,28 @@ h1, h2, h3, h4, h5, h6, .font-heading {
 }
 .animate-slide-down {
   animation: slide-down 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* ---------------------------------------------------------------------------
+   Reduced motion
+   ---------------------------------------------------------------------------
+   Infinite animation loops (animate-scanline, animate-pulse-fast, animate-pulse
+   on the status dots, animate-spin on the ANALYZING ring) and the hover/state
+   transitions become effectively instant. The state change still happens --
+   hover, focus, open/close, pass/fail -- it just no longer moves, which is what
+   the WCAG 2.2 "Animation from Interactions" requirement asks for.
+
+   `!important` is required because the utilities are single-class selectors
+   and the universal selector here would otherwise lose. Kept as one block
+   rather than per-class overrides so a new animation added to a component is
+   covered without anyone having to remember this file. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

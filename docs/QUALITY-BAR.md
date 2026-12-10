@@ -27,7 +27,7 @@ A change is done when **all** of these hold:
 | Metric | Value |
 |---|---|
 | Levels | 78 (Tutorial 8, Gerbang Dasar 50, Kombinasi Logika 20) |
-| Unit tests | 62 across 7 files (engine 34 = graph 16 + simulator 9 + validator 9, catalog 2, storage 11, reducer 10, i18n 5) |
+| Unit tests | 80 cases across 8 files (engine 34 = graph 16 + simulator 9 + validator 9, catalog 2, storage 11, reducer 10, i18n 5, theme 18 = 2 plain + 16 parameterised contrast pairs) |
 | Type check | 0 errors, 0 warnings |
 | JS bundle | 137 kB raw / ~32 kB gzip |
 | CSS bundle | 67 kB raw / ~12 kB gzip |
@@ -56,8 +56,48 @@ The interaction layer currently aims at WCAG 2.2 AA:
   `aria-pressed`, a keyboard handler, and a visible focus indicator.
 - The board container is labelled; status changes (progress recovered/reset)
   are announced through `role="status"` / `aria-live`.
-- Colour contrast has **not** been measured and no automated audit has been run
-  yet. That is M5 work; do not claim AA conformance before it exists.
+- Every animation honours `prefers-reduced-motion`: one block in `src/app.css`
+  collapses infinite loops (`animate-scanline`, `animate-pulse-fast`,
+  `animate-pulse`, `animate-spin`) and transitions to near-instant. State
+  changes still happen, they just no longer move.
+- Colour contrast is measured for the pairs listed below and gated by
+  `src/theme.test.ts`. A full screen-reader audit has **not** been run; that is
+  still M5 work, so AA conformance is not claimed here.
+
+### Measured contrast (WCAG 2.x relative luminance)
+
+Floor for normal-size text is 4.5:1. Every pair below is asserted in
+`src/theme.test.ts`, so a change to a token that drops a pair under the floor
+fails `npm test` instead of reaching a player.
+
+| Foreground token | Surface | Ratio |
+|---|---|---|
+| `--color-foreground` | `--color-background` | 17.07:1 |
+| `--color-foreground` | `--color-card` | 16.97:1 |
+| `--color-muted-foreground` | `--color-background` | 6.96:1 |
+| `--color-muted-foreground` | `--color-card` | 6.92:1 |
+| `--color-destructive` | `--color-background` | 6.46:1 |
+| `--color-destructive` | `--color-card` | 6.41:1 |
+| `--color-primary` | `--color-background` | 5.06:1 |
+| `--color-primary` | `--color-card` | 5.03:1 |
+| `--color-secondary` | `--color-background` | 6.55:1 |
+| `--color-secondary` | `--color-card` | 6.51:1 |
+| `--color-accent` | `--color-background` | 8.32:1 |
+| `--color-on-accent` | `--color-accent` (par badge) | 8.00:1 |
+| `--text-color` | `--node-bg` composited on `--color-card` | 17.07:1 |
+
+Non-text graphical objects, at the 3:1 floor of WCAG 1.4.11 (a wire has to be
+traceable or the player cannot read their own circuit):
+
+| Object token | Surface | Ratio |
+|---|---|---|
+| `--wire-idle` | board surface | 3.42:1 |
+| `--signal-on` | board surface | 5.07:1 |
+| `--color-accent` (selected wire) | board surface | 8.32:1 |
+
+`--color-secondary` was `#8B5CF6` at 4.22:1 and the idle wire was a hard-coded
+`rgba(14,165,233,0.2)` at about 1.4:1; both were failing and are now fixed,
+with the values carried in `src/app.css` and gated in `src/theme.test.ts`.
 
 ## Security and privacy
 

@@ -23,7 +23,7 @@ Terakhir diperbarui: 2026-12-10 (gelombang pertama: M0 → M1 → M2).
 | F-03 koneksi tanpa semantik port | **partial** | Arity/arah/jumlah input ditegakkan di `graph.ts`; UI masih memilih dua node (belum ada port eksplisit) |
 | F-04 par/ticks menyesatkan | **fixed** | `componentsUsed` + `depth` menggantikan `ticks`; label "Kedalaman Logika" |
 | F-05 hapus kabel & undo/redo tidak ada | **fixed** | Kabel bisa dipilih/dihapus, undo/redo + reset, test reducer |
-| F-06 tidak ada test aplikasi | **fixed** | 62 test di 7 berkas, `vitest` dev-only, CI `.github/workflows/ci.yml` |
+| F-06 tidak ada test aplikasi | **fixed** | 80 kasus di 8 berkas (`vitest` dev-only, termasuk 18 kasus gerbang kontras di `src/theme.test.ts`), CI `.github/workflows/ci.yml` |
 | F-07 aksesibilitas papan | **partial** | Fokus, `role`, `aria-pressed`, keyboard, hit band 24px; audit AT runtime belum |
 | F-08 umpan balik belajar dangkal | **partial** | Kasus gagal + nilai harapan/aktual ditampilkan; hint berjenjang belum |
 | F-09 dokumentasi tidak konsisten | **fixed** | 78 level di README/ARCHITECTURE, versi 0.1.0 di `SECURITY.md` |
@@ -31,6 +31,28 @@ Terakhir diperbarui: 2026-12-10 (gelombang pertama: M0 → M1 → M2).
 | S-02 kelulusan client-side | **open** (bersyarat) | Tidak ada reward/ranking, jadi dampak tetap lokal |
 | S-03 security policy | **fixed** | `SECURITY.md` versi 0.1.x + ekspektasi acknowledgment 7 hari |
 | S-04 kontrol deployment | **needs validation** | `npm audit --omit=dev` = 0; header hosting belum bisa diperiksa dari repo |
+
+## Gelombang verifikasi — 2026-12-10
+
+Dokumen lengkap: `docs/VERIFICATION-2026-12-10.md`. Verifikasi statis atas dua
+commit gelombang pertama (`b60d077`, `39cd831`); tidak ada kode yang diubah saat
+verifikasi, hanya ditambah token dan gerbang kontras setelahnya.
+
+| Temuan verifikasi | Status | Bukti |
+|---|---|---|
+| V-01 empat token dipakai tanpa definisi | **fixed** | `--color-destructive`, `--color-on-accent`, `--color-muted-foreground`, `--text-color` ada di `src/app.css` `:root`; `src/theme.test.ts` gagal kalau ada token yang hilang |
+| V-02 `prefers-reduced-motion` tidak ada | **fixed** | satu blok `@media (prefers-reduced-motion: reduce)` di `src/app.css` mematikan loop tak terbatas dan mempercepat transisi |
+| V-03 node INPUT/OUTPUT bawaan bisa dihapus | **open** | `Grid.svelte` masih menghapus node fokus apa pun; engine benar menyebut `misplaced-fixed-node`, tapi pemain tak dapat penjelasan |
+| V-04 `t()` dengan cast `as any` | **open** | `App.svelte:183`, `LevelSelect.svelte:89`; perlu test `group.*` seperti pola `error.*` di `i18n.test.ts` |
+| V-05 `result.ticks` mati + `par.maxTicks` berubah arti | **open** | `par.maxTicks` kini berarti par depth (`ResultPanel.svelte:43`) dan belum dicatat di `DECISIONS.md` |
+| Kontras `--color-secondary` 4.22:1 | **fixed** | `--color-secondary` → `#A78BFA` (6.55:1); digate di `src/theme.test.ts` |
+| Kabel nonaktif ≈1.4:1 | **fixed** | token `--wire-idle` (`rgba(14,165,233,0.65)`, 3.42:1) dipakai `Wire.svelte`; digate pada lantai 3:1 |
+
+Catatan yang mengoreksi catatan lama: baris S-04 "`npm audit --omit=dev` = 0"
+tidak bermakna sebagai bukti higiene karena `package.json` tidak punya
+dependensi runtime sama sekali — yang diaudit himpunan kosong. Tulisan yang
+benar: tidak ada dependensi runtime; semua advisory yang tersisa adalah
+tooling build yang tidak dikirim ke bundel browser.
 
 ## Catatan per temuan
 

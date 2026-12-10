@@ -162,7 +162,7 @@
 </script>
 
 <div
-  class="overflow-auto border-2 border-[var(--color-primary)] bg-[rgba(15,23,42,0.8)] shadow-[0_0_30px_rgba(236,72,153,0.15)] rounded-lg relative backdrop-blur-sm"
+  class="overflow-auto border-2 border-[var(--color-primary)] bg-[var(--board-surface)] shadow-[0_0_30px_rgba(236,72,153,0.15)] rounded-lg relative backdrop-blur-sm"
   role="group"
   aria-label={t('ui.board_label')}
 >

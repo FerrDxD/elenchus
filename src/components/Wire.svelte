@@ -23,7 +23,7 @@
 <path 
   {d}
   fill="none" 
-  stroke={active ? "var(--signal-on)" : selected ? 'var(--color-accent)' : "rgba(14, 165, 233, 0.2)"} 
+  stroke={active ? "var(--signal-on)" : selected ? 'var(--color-accent)' : "var(--wire-idle)"} 
   stroke-width="2" 
   stroke-linejoin="round"
   class={active ? "glow-effect-strong" : ""}
