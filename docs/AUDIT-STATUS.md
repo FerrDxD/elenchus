@@ -12,7 +12,7 @@ Status yang dipakai:
   dihasilkan dari repo ini.
 - **open** — belum dikerjakan.
 
-Terakhir diperbarui: 2026-12-10 (gelombang pertama: M0 → M1 → M2; M3 loop belajar; M5 aksesibilitas).
+Terakhir diperbarui: 2026-12-10 (gelombang pertama: M0 → M1 → M2; M3 loop belajar; M5 aksesibilitas; M4 game feel).
 
 ## Ringkasan
 
@@ -133,6 +133,24 @@ Yang masih terbuka dari kriteria keluar M3: evaluasi nyata bahwa pemain bisa
 menjelaskan strateginya butuh pengujian pemain, bukan test otomatis. Test
 `learning.test.ts` (31 kasus) + `i18n.test.ts` menjaga kelengkapan paket untuk
 ke-78 level di kedua bahasa.
+
+### M4 — game feel (selesai 2026-12-10)
+
+- **Preview koneksi live**: saat menggambar kabel, warna garis + ring target +
+  chip teks (`preview.*`) menyatakan valid / sudah penuh / duplikat / diri
+  sendiri, memakai aturan yang sama dengan validator (`wire-preview.ts`
+  membaca `GATE_ARITY`). Diverifikasi di browser untuk ketiga keadaan.
+- **Highlight jalur sinyal**: setelah EXECUTE, semua node/kabel yang bisa
+  memengaruhi output (reverse-reachable dari OUTPUT) menyala; cabang yang
+  tidak menuju output tidak. Hilang otomatis saat papan diedit.
+- **Penyelesaian**: pulsa cahaya satu kali pada papan saat lulus (patuh
+  reduced-motion), dan tombol PROCEED kini lanjut ke level berikutnya dalam
+  kampanye (grup sama, lalu grup berikutnya), bukan kembali ke menu.
+- **Opsi**: toggle Suara (isyarat WebAudio tersintesis, tanpa aset, default
+  mati) dan Kurangi Gerakan di panel SETTINGS; keduanya persisten di
+  `localStorage`. Tidak ada streak/timer/reward loop.
+- **Layout**: target sentuh tombol outline ≥36px; tidak ada overflow
+  horizontal pada viewport teruji (lihat F-07).
 
 ### S-04 — dependency
 

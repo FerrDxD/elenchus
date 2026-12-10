@@ -27,10 +27,11 @@ A change is done when **all** of these hold:
 | Metric | Value |
 |---|---|
 | Levels | 78 (Tutorial 8, Gerbang Dasar 50, Kombinasi Logika 20) |
-| Unit tests | 125 cases across 10 files (engine 65 = graph 16 + simulator 9 + validator 9 + learning 31, catalog 2, storage 11, reducer 11, cursor 7, i18n 10, theme 18 = 2 plain + 16 parameterised contrast pairs) |
+| Unit tests | 136 cases across 11 files (engine 65 = graph 16 + simulator 9 + validator 9 + learning 31, catalog 2, storage 11, reducer 11, cursor 8, i18n 11, gamefeel 10, theme 18 = 2 plain + 16 parameterised contrast pairs) |
 | Type check | 0 errors, 0 warnings |
-| JS bundle | 165 kB raw / ~40 kB gzip |
-| CSS bundle | 68 kB raw / ~12 kB gzip |
+| JS bundle | 171 kB raw / ~42 kB gzip |
+| CSS bundle | 69 kB raw / ~12 kB gzip |
+| Interaction feedback | Live wire preview (valid/full/duplicate/self, colour + text + announcement), signal-path highlight after a run, one-shot completion glow, optional synthesized sound cues (off by default), in-app Reduce Motion switch on top of the OS setting, PROCEED advances to the next level |
 | Learning content | Every level derives its objective, principle, misconception, hint ladder and reflection from its own truth table (`src/engine/learning.ts`); the i18n test fails if any level lacks a packet in either language |
 | Runtime network calls | none (fully client-side; only static assets) |
 
