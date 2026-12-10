@@ -55,6 +55,19 @@ describe('translations', () => {
     }
   });
 
+  it('has a label for every level group in the catalog', () => {
+    for (const group of new Set(levels.map((level) => level.group))) {
+      expect(translations.id, `id.group.${group}`).toHaveProperty(`group.${group}`);
+      expect(translations.en, `en.group.${group}`).toHaveProperty(`group.${group}`);
+    }
+  });
+
+  it('has no dead keys left behind by removed metrics', () => {
+    // `result.ticks` was the old misleading cycles label; it must not return.
+    expect(translations.id).not.toHaveProperty('result.ticks');
+    expect(translations.en).not.toHaveProperty('result.ticks');
+  });
+
   it('falls back to the key when a lookup misses', () => {
     // Guards the `t()` contract that ResultPanel relies on when a code is new.
     expect(t('error.port-count')).toBeTruthy();

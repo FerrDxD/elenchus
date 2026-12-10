@@ -46,7 +46,11 @@ export function reduceCircuit(state: CircuitState, action: CircuitAction): Circu
     }
 
     case 'remove-node': {
-      if (!state.nodes.some((node) => node.id === action.id)) {
+      const target = state.nodes.find((node) => node.id === action.id);
+      // Seeded INPUT/OUTPUT nodes are part of the level definition. Removing
+      // one only produced a confusing `invalid` at EXECUTE time, so the board
+      // refuses and the UI explains why (M5 / V-03).
+      if (!target || target.type === 'INPUT' || target.type === 'OUTPUT') {
         return state;
       }
       return {

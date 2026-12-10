@@ -10,13 +10,15 @@
   let d = $derived(`M ${start.x} ${start.y} L ${(start.x + end.x)/2} ${start.y} L ${(start.x + end.x)/2} ${end.y} L ${end.x} ${end.y}`);
 </script>
 
-<!-- Inactive base line -->
-<path 
+<!-- Inactive base line. Selected wires are dashed as well as recoloured and
+     widened, so selection never depends on colour alone. -->
+<path
   {d}
-  fill="none" 
-  stroke={selected ? 'var(--color-accent)' : 'var(--signal-off)'} 
-  stroke-width={selected ? 6 : 4} 
+  fill="none"
+  stroke={selected ? 'var(--color-accent)' : 'var(--signal-off)'}
+  stroke-width={selected ? 6 : 4}
   stroke-linejoin="round"
+  stroke-dasharray={selected ? '12,5' : 'none'}
 />
 
 <!-- Glow and active line -->

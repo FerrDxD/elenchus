@@ -5,6 +5,7 @@
   import Grid from './components/Grid.svelte';
   import ResultPanel from './components/ResultPanel.svelte';
   import LearningPanel from './components/LearningPanel.svelte';
+  import CircuitOutline from './components/CircuitOutline.svelte';
   import { createCircuitStore } from './lib/circuit.svelte';
   import { validateCircuit } from './engine/validator';
   import { buildLearningPack, type LearningPack } from './engine/learning';
@@ -194,7 +195,7 @@
           <div class="h-6 w-0.5 bg-[var(--color-border)] hidden sm:block"></div>
           <h1 class="text-sm md:text-xl font-bold font-heading tracking-widest drop-shadow-[0_0_8px_var(--color-primary)] flex items-center gap-2">
             <span class="text-[var(--color-primary)]">SYS.{level.order}</span>
-            <span class="text-white hidden sm:inline">{t(`group.${level.group}` as any)}</span>
+            <span class="text-white hidden sm:inline">{t(`group.${level.group}` as TranslationKey)}</span>
           </h1>
         </div>
 
@@ -297,6 +298,16 @@
             </div>
           </div>
           
+          <CircuitOutline
+            level={level}
+            nodes={circuitStore.nodes}
+            wires={circuitStore.wires}
+            selectedWireId={circuitStore.selectedWireId}
+            onNodeRemove={handleNodeRemove}
+            onWireSelect={circuitStore.selectWire}
+            onWireRemove={handleWireRemove}
+          />
+
           <ResultPanel 
             result={simulationResult} 
             level={level}

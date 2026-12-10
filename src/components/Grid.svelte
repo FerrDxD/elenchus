@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Level, GridPosition, ComponentType, CircuitNode, CircuitWire } from '../engine/types';
-  import { t } from '../lib/i18n';
+  import { t, type TranslationKey } from '../lib/i18n';
+  import { clampCursor, isFixedNode, moveCursor, nodeAt } from '../lib/board-cursor';
   import Node from './Node.svelte';
   import Wire from './Wire.svelte';
 
@@ -38,6 +39,61 @@
   let drawingWireFrom = $state<string | null>(null);
   let mousePos = $state<{x: number, y: number} | null>(null);
 
+  // Keyboard cursor (M5): the board is fully operable without a pointer.
+  // Arrow keys move it, Enter/Space activate its cell, Delete removes there.
+  // Starts at the origin; the effect below centres it for the first level.
+  let cursor = $state<GridPosition>({ x: 0, y: 0 });
+  let notice = $state<string | null>(null);
+  let noticeTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const cursorNode = $derived(nodeAt(nodes, cursor));
+  const cursorText = $derived.by(() => {
+    const cell = cursorNode
+      ? isFixedNode(cursorNode)
+        ? t('a11y.cursor_fixed', { name: nodeDisplayName(cursorNode) })
+        : nodeDisplayName(cursorNode)
+      : t('a11y.cursor_empty');
+    return t('a11y.cursor', { col: cursor.x + 1, row: cursor.y + 1, cell });
+  });
+
+  let lastLevelId: string | null = null;
+  $effect(() => {
+    if (level.id !== lastLevelId) {
+      lastLevelId = level.id;
+      cursor = clampCursor(
+        { x: Math.floor(level.gridSize.width / 2), y: Math.floor(level.gridSize.height / 2) },
+        level.gridSize,
+      );
+      drawingWireFrom = null;
+      notice = null;
+    }
+  });
+
+  function showNotice(key: TranslationKey) {
+    notice = t(key);
+    if (noticeTimer) clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(() => {
+      notice = null;
+      noticeTimer = null;
+    }, 4000);
+  }
+
+  function ioLabel(node: CircuitNode): string | null {
+    if (!node.ioId) return null;
+    const entry = [...level.inputs, ...level.outputs].find((io) => io.id === node.ioId);
+    return entry?.label ?? null;
+  }
+
+  function nodeDisplayName(node: CircuitNode | null | undefined): string {
+    if (!node) return '';
+    const label = ioLabel(node);
+    return label ? `${node.type} ${label} (${node.ioId})` : node.type;
+  }
+
+  function nodeNameById(id: string): string {
+    return nodeDisplayName(nodes.find((node: CircuitNode) => node.id === id)) || id;
+  }
+
   function handleGridPointerDown(e: PointerEvent) {
     if (disabled) return;
     if (e.button !== 0 && e.pointerType === 'mouse') return; // only left click
@@ -53,9 +109,72 @@
     const y = Math.floor((e.clientY - rect.top) / CELL_SIZE);
 
     if (x >= 0 && x < level.gridSize.width && y >= 0 && y < level.gridSize.height) {
+      cursor = { x, y };
       if (selectedComponent !== 'WIRE') {
+        if (nodeAt(nodes, cursor)) {
+          showNotice('a11y.cell_occupied');
+          return;
+        }
         onNodeAdd(selectedComponent, { x, y });
+        notice = null;
       }
+    }
+  }
+
+  function tryRemoveNode(node: CircuitNode) {
+    if (isFixedNode(node)) {
+      showNotice('a11y.fixed_node');
+      return;
+    }
+    notice = null;
+    onNodeRemove(node.id);
+  }
+
+  function activateAtCursor() {
+    if (disabled) return;
+    const node = cursorNode;
+    if (selectedComponent && selectedComponent !== 'WIRE') {
+      if (node) {
+        showNotice('a11y.cell_occupied');
+        return;
+      }
+      notice = null;
+      onNodeAdd(selectedComponent, { ...cursor });
+      return;
+    }
+    if (!node) return;
+    // Keep the wire preview anchored to the cursor cell for keyboard wiring.
+    mousePos = {
+      x: cursor.x * CELL_SIZE + CELL_SIZE / 2,
+      y: cursor.y * CELL_SIZE + CELL_SIZE / 2,
+    };
+    activateNode(node.id);
+  }
+
+  function handleBoardKeyDown(e: KeyboardEvent) {
+    if (disabled) return;
+    const deltas: Record<string, [number, number]> = {
+      ArrowLeft: [-1, 0],
+      ArrowRight: [1, 0],
+      ArrowUp: [0, -1],
+      ArrowDown: [0, 1],
+    };
+    const delta = deltas[e.key];
+    if (delta) {
+      e.preventDefault();
+      cursor = moveCursor(cursor, delta[0], delta[1], level.gridSize);
+      notice = null;
+      return;
+    }
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      activateAtCursor();
+      return;
+    }
+    if ((e.key === 'Delete' || e.key === 'Backspace') && cursorNode) {
+      e.preventDefault();
+      e.stopPropagation();
+      tryRemoveNode(cursorNode);
     }
   }
 
@@ -72,14 +191,17 @@
         drawingWireFrom = null;
       }
     } else if (selectedComponent === null) {
-      // Remove or interact
-      onNodeRemove(id);
+      // Remove or interact (seeded INPUT/OUTPUT nodes refuse, with a notice)
+      const node = nodes.find((entry: CircuitNode) => entry.id === id);
+      if (node) tryRemoveNode(node);
     }
   }
 
   function handleNodePointerDown(id: string, e: PointerEvent) {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     e.stopPropagation();
+    const node = nodes.find((entry: CircuitNode) => entry.id === id);
+    if (node) cursor = { ...node.position };
     activateNode(id);
   }
 
@@ -87,6 +209,8 @@
     if (e.key !== 'Enter' && e.key !== ' ') return;
     e.preventDefault();
     e.stopPropagation();
+    const node = nodes.find((entry: CircuitNode) => entry.id === id);
+    if (node) cursor = { ...node.position };
     activateNode(id);
   }
 
@@ -161,11 +285,29 @@
   }
 </script>
 
+<!-- The board container is a roving-cursor entry point: tabindex + arrow-key
+     handling are the widget pattern here because the canvas has no native
+     interactive element per cell. Every cell operation is also reachable via
+     the per-node buttons and the CircuitOutline list, so this suppression
+     has equivalents on both paths. -->
+<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div
-  class="overflow-auto border-2 border-[var(--color-primary)] bg-[var(--board-surface)] shadow-[0_0_30px_rgba(236,72,153,0.15)] rounded-lg relative backdrop-blur-sm"
+  class="board overflow-auto border-2 border-[var(--color-primary)] bg-[var(--board-surface)] shadow-[0_0_30px_rgba(236,72,153,0.15)] rounded-lg relative backdrop-blur-sm"
   role="group"
-  aria-label={t('ui.board_label')}
+  tabindex="0"
+  aria-label={`${t('ui.board_label')}. ${t('a11y.board_hint')}`}
+  onkeydown={handleBoardKeyDown}
 >
+  <p class="sr-only" role="status" aria-live="polite">{cursorText}</p>
+  {#if notice}
+    <div
+      class="absolute top-2 left-1/2 -translate-x-1/2 z-30 cyber-panel px-3 py-2 text-xs font-mono text-[var(--color-destructive)] border-[var(--color-destructive)] bg-[rgba(15,23,42,0.95)]"
+      role="status"
+    >
+      {notice}
+    </div>
+  {/if}
   <!-- The board is a composite canvas: pointer events only translate
        coordinates into a grid cell for placement. Every interactive child
        (node, wire) is its own focusable `role="button"` with keyboard
@@ -187,12 +329,29 @@
     
     <rect width="100%" height="100%" fill="url(#gridPattern)" />
 
+    <!-- Keyboard cursor: dashed so it is not colour-only. It strengthens
+         while the board container itself has focus. -->
+    <rect
+      class="board-cursor"
+      x={cursor.x * CELL_SIZE + 3}
+      y={cursor.y * CELL_SIZE + 3}
+      width={CELL_SIZE - 6}
+      height={CELL_SIZE - 6}
+      rx="6"
+      fill="none"
+      stroke="var(--color-secondary)"
+      stroke-width="2"
+      stroke-dasharray="6,4"
+      pointer-events="none"
+      aria-hidden="true"
+    />
+
     <!-- Wires -->
     {#each wires as wire (wire.id)}
       <g
         role="button"
         tabindex="0"
-        aria-label={`${t('ui.wire')} ${wire.fromNodeId} → ${wire.toNodeId}`}
+        aria-label={`${t('ui.wire')} ${nodeNameById(wire.fromNodeId)} → ${nodeNameById(wire.toNodeId)}`}
         aria-pressed={selectedWireId === wire.id}
         class="wire-group cursor-pointer outline-none"
         onpointerdown={(e) => handleWirePointerDown(wire.id, e)}
@@ -248,7 +407,7 @@
       <g 
         role="button"
         tabindex="0"
-        aria-label={`${node.type}${node.ioId ? ` ${node.ioId}` : ''}`}
+        aria-label={`${nodeDisplayName(node)}${isFixedNode(node) ? `, ${t('a11y.fixed_suffix')}` : ''}`}
         data-node-id={node.id}
         transform="translate({node.position.x * CELL_SIZE}, {node.position.y * CELL_SIZE})"
         onpointerdown={(e) => handleNodePointerDown(node.id, e)}
@@ -284,5 +443,19 @@
 
   .node-group:focus-visible .node-focus {
     opacity: 1;
+  }
+
+  .board:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  .board-cursor {
+    stroke-opacity: 0.45;
+  }
+
+  .board:focus-visible .board-cursor {
+    stroke-opacity: 1;
+    stroke-width: 3;
   }
 </style>

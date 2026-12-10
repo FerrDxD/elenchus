@@ -1,7 +1,7 @@
 <script lang="ts">
   import { levels } from '../data/levels';
   import { progressStore } from '../lib/progress.svelte';
-  import { t } from '../lib/i18n';
+  import { t, type TranslationKey } from '../lib/i18n';
 
   let { onSelectLevel } = $props<{
     onSelectLevel: (id: string) => void;
@@ -86,7 +86,7 @@
     <div class="flex flex-col gap-12">
       {#each groups as group}
         <div class="relative">
-          <h2 class="text-xl font-heading font-bold text-[var(--color-foreground)] border-l-4 border-[var(--color-primary)] pl-4 mb-6 uppercase tracking-widest drop-shadow-[0_0_5px_var(--color-primary)]">{t(`group.${group}` as any)}</h2>
+          <h2 class="text-xl font-heading font-bold text-[var(--color-foreground)] border-l-4 border-[var(--color-primary)] pl-4 mb-6 uppercase tracking-widest drop-shadow-[0_0_5px_var(--color-primary)]">{t(`group.${group}` as TranslationKey)}</h2>
           <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-6">
             {#each levels.filter(l => l.group === group) as level}
               <button 

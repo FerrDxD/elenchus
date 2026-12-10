@@ -90,6 +90,18 @@ describe('reduceCircuit', () => {
     expect(state.wires.map((wire) => wire.id)).toEqual(['w_2']);
   });
 
+  it('refuses to remove seeded INPUT/OUTPUT nodes', () => {
+    const state = apply(
+      createCircuitState(),
+      { type: 'add-node', component: 'INPUT', position: at(0), ioId: 'in1' },
+      { type: 'add-node', component: 'OUTPUT', position: at(2), ioId: 'out1' },
+      { type: 'add-wire', from: 'n_1', to: 'n_2', path: [] },
+    );
+
+    expect(reduceCircuit(state, { type: 'remove-node', id: 'n_1' })).toBe(state);
+    expect(reduceCircuit(state, { type: 'remove-node', id: 'n_2' })).toBe(state);
+  });
+
   it('returns the same state when nothing matches', () => {
     const state = apply(createCircuitState(), { type: 'add-node', component: 'AND', position: at(0) });
 
