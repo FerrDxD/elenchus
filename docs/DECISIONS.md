@@ -190,3 +190,27 @@ Two clarifications that were true in code but nowhere written down:
 the meaning everywhere it is read (result panel, hints, docs). Adding a
 removable fixed-node concept would need a level-level flag, not just a type
 check.
+
+---
+
+## D-09 — Offline-only: no accounts, no sync, no telemetry (for now)
+
+**Status:** accepted (2026-12-10), gated by `PRIVACY.md`
+
+Elenchus keeps all state in the player's browser (`localStorage`): progress
+plus two preference flags. There is no backend, analytics or third-party
+request, and in-progress circuits are never persisted.
+
+**Why:** the alternatives cost more than they currently buy. Export/import
+adds an exfiltration path nobody has requested; accounts/sync add
+authentication, authorization, breach liability and retention duties, and
+would force server-side validation before any client result could be trusted
+(audit S-02). A backend built only to look like edtech is explicitly out of
+scope in the roadmap (M8 prerequisite: a real multi-device/classroom need).
+
+**Consequences:** the three storage keys in `PRIVACY.md` are an allowlist —
+new persisted data requires updating that inventory first. Client-side
+completion must never underwrite certificates, rankings or rewards. Revisit
+when a concrete multi-device or classroom requirement exists, or when the
+product owner answers the open questions in `docs/ROADMAP-AUDIT.md` §6
+differently.

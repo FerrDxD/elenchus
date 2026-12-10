@@ -33,3 +33,17 @@ Please give us a reasonable window to ship a fix before disclosing the issue
 publicly.
 
 Thank you for helping keep this project secure!
+
+## Security posture
+
+- The app is fully client-side: no backend, no accounts, no analytics, no
+  third-party requests, and **no runtime dependencies** (all packages are
+  dev/build tooling).
+- The only persisted state is local progress and two preference flags in
+  `localStorage`; see [PRIVACY.md](PRIVACY.md) for the complete inventory,
+  retention and deletion paths.
+- Level completion is validated on the client, so it proves nothing beyond
+  the local browser profile. Never base rewards, rankings or certificates on
+  it without server-side validation.
+- Deployment hardening (HTTPS/HSTS/CSP/headers) is the hosting owner's
+  responsibility; the checklist lives in [PRIVACY.md](PRIVACY.md).

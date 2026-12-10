@@ -143,5 +143,9 @@
         </button>
       </div>
     {/if}
+
+    <p class="mt-8 text-center text-[10px] leading-relaxed text-[var(--color-muted-foreground)] font-mono max-w-xl mx-auto">
+      {t('ui.privacy_notice')}
+    </p>
   </div>
 </div>

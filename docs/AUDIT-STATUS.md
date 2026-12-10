@@ -12,7 +12,7 @@ Status yang dipakai:
   dihasilkan dari repo ini.
 - **open** — belum dikerjakan.
 
-Terakhir diperbarui: 2026-12-10 (gelombang pertama: M0 → M1 → M2; M3 loop belajar; M5 aksesibilitas; M4 game feel).
+Terakhir diperbarui: 2026-12-10 (gelombang pertama: M0 → M1 → M2; M3 loop belajar; M5 aksesibilitas; M4 game feel; M6 data/privasi).
 
 ## Ringkasan
 
@@ -27,10 +27,10 @@ Terakhir diperbarui: 2026-12-10 (gelombang pertama: M0 → M1 → M2; M3 loop be
 | F-07 aksesibilitas papan | **fixed** (pass NVDA/VoiceOver langsung masih disarankan) | Keyboard penuh termasuk penempatan (cursor papan), Circuit Outline teks, node tetap tak terhapus, kontras terukur `theme.test.ts`, nol warning svelte-check termasuk suppression beralasan |
 | F-08 umpan balik belajar dangkal | **fixed** (evaluasi pemain terbuka) | Objective per level, tabel semua kasus (harapan vs hasil), hint 3 tahap, miskonsepsi, refleksi, mode latihan — lihat catatan M3 di bawah |
 | F-09 dokumentasi tidak konsisten | **fixed** | 78 level di README/ARCHITECTURE, versi 0.1.0 di `SECURITY.md` |
-| S-01 permukaan data kecil | **open** (dijaga) | Tanpa akun/analytics; privacy notice belum ada |
-| S-02 kelulusan client-side | **open** (bersyarat) | Tidak ada reward/ranking, jadi dampak tetap lokal |
+| S-01 permukaan data kecil | **fixed** (inventori + notice) | `PRIVACY.md`: 3 kunci storage sebagai allowlist, retensi & jalur hapus; notice tampil di menu level |
+| S-02 kelulusan client-side | **open** (bersyarat, diterima) | Keputusan D-09: tanpa reward/ranking dampak tetap lokal; validasi server jadi prasyarat bila itu berubah |
 | S-03 security policy | **fixed** | `SECURITY.md` versi 0.1.x + ekspektasi acknowledgment 7 hari |
-| S-04 kontrol deployment | **needs validation** | `npm audit --omit=dev` = 0; header hosting belum bisa diperiksa dari repo |
+| S-04 kontrol deployment | **needs validation** | Checklist header ada di `PRIVACY.md`; verifikasi hosting tetap milik pemilik deployment. `npm audit --omit=dev` = 0 adalah himpunan kosong (tidak ada dependensi runtime) |
 
 ## Gelombang verifikasi — 2026-12-10
 
@@ -151,6 +151,24 @@ ke-78 level di kedua bahasa.
   `localStorage`. Tidak ada streak/timer/reward loop.
 - **Layout**: target sentuh tombol outline ≥36px; tidak ada overflow
   horizontal pada viewport teruji (lihat F-07).
+
+### M6 — data, privasi, keamanan (selesai dari sisi repo 2026-12-10)
+
+`PRIVACY.md` adalah inventaris data + privacy notice: tiga kunci
+`localStorage` sebagai allowlist (`elenchus_progress`, `elenchus_sound`,
+`elenchus_reduce_motion`), isi papan tidak pernah disimpan, jalur hapus
+dinyatakan per kunci, dan daftar data terlarang sampai review berikutnya.
+Keputusan **offline-only** dicatat sebagai D-09 beserta alasan dan pemicu
+peninjauan ulang; boundary kepercayaan (S-02: client-side completion tidak
+boleh menopang reward/ranking/sertifikat) ditulis eksplisit. Notice
+pengguna akhir tampil di menu level. `SECURITY.md` kini juga merangkum
+postur keamanan dan menautkan inventaris ini.
+
+Yang tersisa di luar repo: verifikasi header/HTTPS di hosting nyata
+(checklist di `PRIVACY.md`), dan perbaikan advisory build-time yang
+terblokir `EALLOWREMOTE`. Pertanyaan produk §6 roadmap (audiens, bukti
+formal, kebutuhan telemetry) tetap keputusan pemilik — jawaban itulah yang
+membuka M7–M9, bukan pekerjaan kode.
 
 ### S-04 — dependency
 

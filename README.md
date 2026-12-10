@@ -64,6 +64,7 @@ CI runs `check`, `test` and `build` on every push and pull request
 - [Contributing Guidelines](CONTRIBUTING.md)
 - [Code of Conduct](CODE_OF_CONDUCT.md)
 - [Security Policy](SECURITY.md)
+- [Privacy Notice & Data Inventory](PRIVACY.md)
 
 ## Contact
 
