@@ -7,17 +7,23 @@ says what was decided, why, and what would have to change to revisit it.
 
 ## D-01 — The reference version is `package.json`
 
-**Status:** accepted (2026-12-10)
+**Status:** accepted (2026-12-10), revised (2026-12-10)
 
-`package.json` is the single source of truth for the project version. It is
-currently `0.1.0`: the engine, progress storage and editing model are still
-moving, so a `1.x` claim would promise a stability the game does not have yet.
+`package.json` is the single source of truth for the project version.
 
-**Consequences:** `SECURITY.md`, tags and release notes must mirror
-`package.json`. Do not hard-code a version string in a document; link to the
-manifest instead. Bump to `1.0.0` only when the first wave of the roadmap
-(`docs/ROADMAP-AUDIT.md`) is complete and the storage schema has been stable
-for a release.
+**Revision (2026-12-10):** by owner decision the project version moved
+`0.1.0` → `2.0.0` once the roadmap milestones M0–M6 were complete (engine
+correctness, progress integrity, learning loop, accessibility, game feel,
+privacy gate). `SECURITY.md` now supports the `2.0.x` line, and the release
+is tagged `v2.0.0`. The original reasoning below is kept as history.
+
+Originally accepted when the version was `0.1.0`: the engine, progress
+storage and editing model were still moving, so a `1.x` claim would have
+promised a stability the game did not have yet.
+
+**Consequences:** `SECURITY.md`, the README badge, tags and release notes
+must mirror `package.json`. Do not hard-code a version string in a document;
+link to the manifest instead.
 
 ---
 

@@ -26,10 +26,10 @@ Terakhir diperbarui: 2026-12-10 (gelombang pertama: M0 → M1 → M2; M3 loop be
 | F-06 tidak ada test aplikasi | **fixed** | 80 kasus di 8 berkas (`vitest` dev-only, termasuk 18 kasus gerbang kontras di `src/theme.test.ts`), CI `.github/workflows/ci.yml` |
 | F-07 aksesibilitas papan | **fixed** (pass NVDA/VoiceOver langsung masih disarankan) | Keyboard penuh termasuk penempatan (cursor papan), Circuit Outline teks, node tetap tak terhapus, kontras terukur `theme.test.ts`, nol warning svelte-check termasuk suppression beralasan |
 | F-08 umpan balik belajar dangkal | **fixed** (evaluasi pemain terbuka) | Objective per level, tabel semua kasus (harapan vs hasil), hint 3 tahap, miskonsepsi, refleksi, mode latihan — lihat catatan M3 di bawah |
-| F-09 dokumentasi tidak konsisten | **fixed** | 78 level di README/ARCHITECTURE, versi 0.1.0 di `SECURITY.md` |
+| F-09 dokumentasi tidak konsisten | **fixed** | 78 level di README/ARCHITECTURE, versi 2.0.0 di `SECURITY.md` (dinaikkan dari 0.1.0 oleh keputusan pemilik, lihat D-01) |
 | S-01 permukaan data kecil | **fixed** (inventori + notice) | `PRIVACY.md`: 3 kunci storage sebagai allowlist, retensi & jalur hapus; notice tampil di menu level |
 | S-02 kelulusan client-side | **open** (bersyarat, diterima) | Keputusan D-09: tanpa reward/ranking dampak tetap lokal; validasi server jadi prasyarat bila itu berubah |
-| S-03 security policy | **fixed** | `SECURITY.md` versi 0.1.x + ekspektasi acknowledgment 7 hari |
+| S-03 security policy | **fixed** | `SECURITY.md` versi 2.0.x + ekspektasi acknowledgment 7 hari |
 | S-04 kontrol deployment | **needs validation** | Checklist header ada di `PRIVACY.md`; verifikasi hosting tetap milik pemilik deployment. `npm audit --omit=dev` = 0 adalah himpunan kosong (tidak ada dependensi runtime) |
 
 ## Gelombang verifikasi — 2026-12-10

@@ -2,7 +2,7 @@
 
 **A cyberpunk logic-circuit puzzle game.** Wire up AND, OR, NOT and XOR gates on a neon grid, match the truth table, and breach the system — 78 levels from first signal to three-input combinations.
 
-![version](https://img.shields.io/badge/version-0.1.0-blue) ![levels](https://img.shields.io/badge/levels-78-brightgreen) ![tests](https://img.shields.io/badge/tests-138%20passing-brightgreen) ![license](https://img.shields.io/badge/license-MIT-green)
+![version](https://img.shields.io/badge/version-2.0.0-blue) ![levels](https://img.shields.io/badge/levels-78-brightgreen) ![tests](https://img.shields.io/badge/tests-138%20passing-brightgreen) ![license](https://img.shields.io/badge/license-MIT-green)
 
 <img src="docs/images/gameplay.png" alt="Elenchus gameplay: an AND gate wired between two inputs and an output, with the objective and reflection panels" width="100%">
 

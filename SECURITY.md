@@ -2,13 +2,13 @@
 
 ## Supported Versions
 
-Elenchus is pre-1.0 and the version in `package.json` is authoritative. Only the
-latest `0.1.x` release receives security updates.
+The version in `package.json` is authoritative (`2.0.0` at the time of
+writing). Only the latest `2.0.x` release receives security updates.
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 0.1.x   | :white_check_mark: |
-| < 0.1   | :x:                |
+| 2.0.x   | :white_check_mark: |
+| < 2.0   | :x:                |
 
 ## Reporting a Vulnerability
 
