@@ -34,5 +34,21 @@
       </div>
     </div>
     <script type="module" src="/src/main.ts"></script>
+    <script>
+      // Failsafe: if the app bundle never mounts (stale cached HTML pointing
+      // at a vanished chunk, blocked script, failed deploy), don't leave an
+      // eternal skeleton — say so and offer a reload.
+      setTimeout(function () {
+        var app = document.getElementById('app');
+        if (app && app.querySelector('.skl')) {
+          app.innerHTML =
+            '<div class="skl" role="alert"><div class="skl-box">' +
+            '<p style="margin:0 0 1rem">Aplikasi gagal dimuat. Kemungkinan file lama di cache browser tidak cocok dengan server.</p>' +
+            '<button id="skl-reload" type="button" style="background:#ec4899;color:#000;border:0;padding:.6rem 1.2rem;font:inherit;font-weight:700;cursor:pointer">Muat ulang</button>' +
+            '</div></div>';
+          document.getElementById('skl-reload').addEventListener('click', function () { location.reload(); });
+        }
+      }, 8000);
+    </script>
   </body>
 </html>
