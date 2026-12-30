@@ -2,12 +2,12 @@
 
 ## Supported Versions
 
-The version in `package.json` is authoritative (`2.0.0` at the time of
-writing). Only the latest `2.0.x` release receives security updates.
+The version in `package.json` is authoritative (`2.5.1` at the time of
+writing). Only the latest `2.x` release receives security updates.
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 2.0.x   | :white_check_mark: |
+| 2.x     | :white_check_mark: |
 | < 2.0   | :x:                |
 
 ## Reporting a Vulnerability
