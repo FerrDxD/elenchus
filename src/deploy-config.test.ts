@@ -34,6 +34,11 @@ describe('index.html skeleton failsafe', () => {
   it('replaces a never-mounted skeleton with a reload prompt', () => {
     expect(indexHtml).toContain("querySelector('.skl')");
     expect(indexHtml).toContain('Aplikasi gagal dimuat');
-    expect(indexHtml).toContain('location.reload()');
+    expect(indexHtml).toContain('Date.now()');
+  });
+
+  it('captures boot errors before the module script runs', () => {
+    expect(indexHtml).toContain('__elenchusErrors');
+    expect(indexHtml.indexOf('__elenchusErrors')).toBeLessThan(indexHtml.indexOf('type="module"'));
   });
 });
