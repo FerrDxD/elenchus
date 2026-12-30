@@ -1,4 +1,4 @@
-import { levels } from '../data/levels';
+import { levelIndex } from '../data/level-index';
 import {
   PROGRESS_STORAGE_KEY,
   parseProgress,
@@ -7,7 +7,7 @@ import {
   type LoadStatus,
 } from './progress-storage';
 
-const knownLevelIds = new Set(levels.map((level) => level.id));
+const knownLevelIds = new Set(levelIndex.map((level) => level.id));
 
 function defaultStorage(): Storage | null {
   try {

@@ -1,5 +1,8 @@
 <script lang="ts">
-  import { levels } from '../data/levels';
+  // Lightweight index only (id/group/order): the full level definitions are
+  // lazy-loaded by App when a level is actually picked, so first paint of
+  // the menu does not pay for ~129KB of test cases.
+  import { levelIndex } from '../data/level-index';
   import { progressStore } from '../lib/progress.svelte';
   import { t, type TranslationKey } from '../lib/i18n';
 
@@ -7,17 +10,40 @@
     onSelectLevel: (id: string) => void;
   }>();
 
-  // Group levels
-  const groups = Array.from(new Set(levels.map(l => l.group)));
+  // Group once, and memoize completed/unlocked as Sets: previously every
+  // render re-filtered the full list per group and re-`find`-ed the previous
+  // level for every button (O(groups × levels + levels²)).
+  const byGroup = $derived.by(() => {
+    const map = new Map<string, typeof levelIndex>();
+    for (const entry of levelIndex) {
+      const list = map.get(entry.group) ?? [];
+      list.push(entry);
+      map.set(entry.group, list);
+    }
+    return map;
+  });
+  const groups = $derived([...byGroup.keys()]);
+
+  const completedIds = $derived(
+    new Set(levelIndex.filter((l) => progressStore.isCompleted(l.id)).map((l) => l.id)),
+  );
+  const unlockedIds = $derived.by(() => {
+    const done = completedIds;
+    const set = new Set<string>();
+    for (const entry of levelIndex) {
+      if (entry.order === 1) { set.add(entry.id); continue; }
+      const prev = byGroup.get(entry.group)?.find((l) => l.order === entry.order - 1);
+      if (!prev || done.has(prev.id)) set.add(entry.id);
+    }
+    return set;
+  });
 
   let showAlert = $state(false);
 
   let confirmingReset = $state(false);
   let resetTimer: ReturnType<typeof setTimeout> | null = null;
 
-  let completedCount = $derived(
-    levels.filter((level) => progressStore.isCompleted(level.id)).length,
-  );
+  let completedCount = $derived(completedIds.size);
 
   // Two-step reset: the first click arms it, the second confirms. The armed
   // state expires on its own so a stray click cannot be completed later.
@@ -38,14 +64,11 @@
     progressStore.resetProgress();
   }
 
-  function isUnlocked(level: typeof levels[0]): boolean {
-    if (level.order === 1) return true;
-    const prevLevel = levels.find(l => l.group === level.group && l.order === level.order - 1);
-    if (!prevLevel) return true;
-    return progressStore.isCompleted(prevLevel.id);
+  function isUnlocked(level: (typeof levelIndex)[number]): boolean {
+    return unlockedIds.has(level.id);
   }
 
-  function handleSelect(level: typeof levels[0]) {
+  function handleSelect(level: (typeof levelIndex)[number]) {
     if (isUnlocked(level)) {
       onSelectLevel(level.id);
     } else {
@@ -88,10 +111,10 @@
         <div class="relative">
           <h2 class="text-xl font-heading font-bold text-[var(--color-foreground)] border-l-4 border-[var(--color-primary)] pl-4 mb-6 uppercase tracking-widest drop-shadow-[0_0_5px_var(--color-primary)]">{t(`group.${group}` as TranslationKey)}</h2>
           <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-6">
-            {#each levels.filter(l => l.group === group) as level}
+            {#each byGroup.get(group) ?? [] as level}
               <button 
                 class="relative p-6 flex flex-col items-center justify-center gap-3 transition-all duration-300 group hover:scale-105 active:scale-95
-                  {progressStore.isCompleted(level.id) 
+                  {completedIds.has(level.id) 
                     ? 'cyber-panel ring-2 ring-[var(--color-primary)] bg-[var(--color-card)]' 
                     : isUnlocked(level) 
                       ? 'cyber-panel opacity-80 hover:opacity-100' 
@@ -104,10 +127,10 @@
                 {/if}
 
                 <span class="text-xs text-[var(--color-muted-foreground)] {isUnlocked(level) ? 'group-hover:text-[var(--color-primary)]' : ''} transition-colors">SYS.{level.order}</span>
-                <span class="text-4xl font-heading font-black {progressStore.isCompleted(level.id) ? 'text-[var(--color-primary)] drop-shadow-[0_0_8px_var(--color-primary)]' : 'text-[var(--color-foreground)]'}">{level.order}</span>
+                <span class="text-4xl font-heading font-black {completedIds.has(level.id) ? 'text-[var(--color-primary)] drop-shadow-[0_0_8px_var(--color-primary)]' : 'text-[var(--color-foreground)]'}">{level.order}</span>
                 
                 <div class="w-full mt-2 flex justify-center items-center">
-                  {#if progressStore.isCompleted(level.id)}
+                  {#if completedIds.has(level.id)}
                     <span class="text-[10px] text-[var(--color-accent)] uppercase tracking-widest flex items-center gap-1.5 font-bold">
                       <div class="w-2 h-2 rounded-full bg-[var(--color-accent)] animate-pulse shadow-[0_0_5px_var(--color-accent)]"></div>
                       {t('ui.cleared')}
@@ -131,7 +154,7 @@
     {#if completedCount > 0}
       <div class="mt-12 pt-6 border-t border-[var(--color-border)] flex flex-col sm:flex-row items-center justify-between gap-4">
         <p class="text-[10px] uppercase tracking-widest text-[var(--color-muted-foreground)] font-mono">
-          {t('ui.progress_saved')}: {completedCount} / {levels.length}
+          {t('ui.progress_saved')}: {completedCount} / {levelIndex.length}
         </p>
         <button
           class="cyber-button-alt px-4 py-2 text-[10px] font-bold uppercase tracking-widest border-[var(--color-destructive)] text-[var(--color-destructive)]"

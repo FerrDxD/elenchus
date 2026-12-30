@@ -1,11 +1,9 @@
 <script lang="ts">
-  import { levels } from './data/levels';
   import LevelSelect from './components/LevelSelect.svelte';
-  import ComponentPalette from './components/ComponentPalette.svelte';
-  import Grid from './components/Grid.svelte';
-  import ResultPanel from './components/ResultPanel.svelte';
-  import LearningPanel from './components/LearningPanel.svelte';
-  import CircuitOutline from './components/CircuitOutline.svelte';
+  // Editor components and the full level data (~129KB) are code-split:
+  // they load in parallel after first paint (idle), not in the initial
+  // bundle the menu screen needs. See docs/PERFORMANCE.md points 13/15.
+  import { levelIndex } from './data/level-index';
   import { createCircuitStore } from './lib/circuit.svelte';
   import { validateCircuit } from './engine/validator';
   import { signalPath } from './lib/signal-path';
@@ -30,9 +28,41 @@
 
   const circuitStore = createCircuitStore();
 
-  let level = $derived(levels.find(l => l.id === currentLevelId));
+  // Full level definitions, fetched once (deduplicated promise) on first pick.
+  let level = $state<Level | null>(null);
+  let levelsPromise: Promise<Level[]> | null = null;
+  function loadLevels(): Promise<Level[]> {
+    levelsPromise ??= import('./data/levels').then((m) => m.levels);
+    return levelsPromise;
+  }
 
-  let isProcessing = $state(false);
+  // Editor components, loaded lazily in parallel after first paint.
+  let ComponentPalette = $state<(typeof import('./components/ComponentPalette.svelte'))['default'] | null>(null);
+  let Grid = $state<(typeof import('./components/Grid.svelte'))['default'] | null>(null);
+  let ResultPanel = $state<(typeof import('./components/ResultPanel.svelte'))['default'] | null>(null);
+  let LearningPanel = $state<(typeof import('./components/LearningPanel.svelte'))['default'] | null>(null);
+  let CircuitOutline = $state<(typeof import('./components/CircuitOutline.svelte'))['default'] | null>(null);
+  $effect(() => {
+    const load = async () => {
+      const [palette, grid, result, learning, outline] = await Promise.all([
+        import('./components/ComponentPalette.svelte'),
+        import('./components/Grid.svelte'),
+        import('./components/ResultPanel.svelte'),
+        import('./components/LearningPanel.svelte'),
+        import('./components/CircuitOutline.svelte'),
+      ]);
+      ComponentPalette = palette.default;
+      Grid = grid.default;
+      ResultPanel = result.default;
+      LearningPanel = learning.default;
+      CircuitOutline = outline.default;
+    };
+    if ('requestIdleCallback' in window) {
+      window.requestIdleCallback(() => void load(), { timeout: 2000 });
+    } else {
+      void load();
+    }
+  });
   let mobileTab = $state<'grid' | 'panel'>('grid');
   let practiceMode = $state(false);
 
@@ -96,13 +126,15 @@
     ];
   }
 
-  function startLevel(id: string) {
+  async function startLevel(id: string) {
     currentLevelId = id;
+    level = null;
     simulationResult = null;
     selectedComponent = null;
-    isProcessing = false;
 
-    const lvl = levels.find(l => l.id === id);
+    const all = await loadLevels();
+    const lvl = all.find(l => l.id === id);
+    level = lvl ?? null;
     circuitStore.load(lvl ? seedFor(lvl) : []);
   }
 
@@ -152,45 +184,39 @@
   }
 
   function handleRun() {
-    if (!level || isProcessing) return;
-    
-    // Start processing animation
-    isProcessing = true;
-    simulationResult = null;
-    
-    // Simulate system verification delay (600ms)
-    setTimeout(() => {
-      simulationResult = validateCircuit(circuitStore.getCircuit(), level!);
-      playCue(simulationResult.status === 'passed' ? 'pass' : 'fail');
-      if (simulationResult.status === 'passed' && !practiceMode) {
-        progressStore.completeLevel(level!.id, simulationResult.componentsUsed);
-      }
-      isProcessing = false;
-    }, 600);
+    if (!level) return;
+    // Validation is local and fast: run it synchronously (optimistic UI)
+    // instead of the previous artificial 600ms "analyzing" delay, which
+    // only made the app feel slow.
+    simulationResult = validateCircuit(circuitStore.getCircuit(), level);
+    playCue(simulationResult.status === 'passed' ? 'pass' : 'fail');
+    if (simulationResult.status === 'passed' && !practiceMode) {
+      progressStore.completeLevel(level.id, simulationResult.componentsUsed);
+    }
   }
 
   function goBack() {
-    if (isProcessing) return;
     currentLevelId = null;
+    level = null;
   }
 
   // PROCEED after a pass goes to the next level in the campaign
   // (same group, then the first level of the next group), not back to the menu.
   function proceed() {
-    if (!level || isProcessing) return;
-    const sameGroupNext = levels.find(
-      (entry) => entry.group === level.group && entry.order === level.order + 1,
+    if (!level) return;
+    const sameGroupNext = levelIndex.find(
+      (entry) => entry.group === level!.group && entry.order === level!.order + 1,
     );
     if (sameGroupNext) {
-      startLevel(sameGroupNext.id);
+      void startLevel(sameGroupNext.id);
       return;
     }
-    const groups = [...new Set(levels.map((entry) => entry.group))];
+    const groups = [...new Set(levelIndex.map((entry) => entry.group))];
     const nextGroup = groups[groups.indexOf(level.group) + 1];
     const firstOfNext = nextGroup
-      ? levels.find((entry) => entry.group === nextGroup && entry.order === 1)
+      ? levelIndex.find((entry) => entry.group === nextGroup && entry.order === 1)
       : undefined;
-    if (firstOfNext) startLevel(firstOfNext.id);
+    if (firstOfNext) void startLevel(firstOfNext.id);
     else goBack();
   }
 
@@ -236,8 +262,18 @@
     </div>
   {/if}
 
-  {#if !currentLevelId || !level}
+  {#if !currentLevelId}
     <LevelSelect onSelectLevel={startLevel} />
+  {:else if !level || !Grid || !ComponentPalette || !ResultPanel || !LearningPanel || !CircuitOutline}
+    <!-- Skeleton while level data / editor chunks load (point 1). -->
+    <div class="min-h-dvh bg-[var(--color-background)] p-8" role="status" aria-busy="true" aria-label={t('ui.validating')}>
+      <div class="max-w-5xl mx-auto cyber-panel p-10">
+        <div class="h-8 w-2/5 bg-[var(--color-muted)] animate-pulse mb-6"></div>
+        <div class="h-4 w-4/5 bg-[var(--color-muted)] animate-pulse mb-4"></div>
+        <div class="h-4 w-3/5 bg-[var(--color-muted)] animate-pulse mb-4"></div>
+        <div class="h-64 w-full bg-[var(--color-muted)] animate-pulse"></div>
+      </div>
+    </div>
   {:else}
     <div class="h-dvh flex flex-col relative overflow-hidden">
       <!-- Background Cyber Grid -->
@@ -420,7 +456,7 @@
               wires={circuitStore.wires}
               selectedComponent={selectedComponent}
               selectedWireId={circuitStore.selectedWireId}
-              disabled={isProcessing}
+              disabled={false}
               highlight={signalHighlight}
               completed={simulationResult?.status === 'passed'}
               onNodeAdd={handleNodeAdd}
@@ -449,25 +485,6 @@
         </button>
       </div>
 
-      {#if isProcessing}
-        <div class="absolute inset-0 z-50 flex items-center justify-center bg-[rgba(15,23,42,0.8)] backdrop-blur-sm">
-          <div class="cyber-panel p-8 flex flex-col items-center gap-4 relative overflow-hidden max-w-sm w-full mx-4">
-            <!-- Glitch / scanline effect inside modal -->
-            <div class="absolute inset-0 bg-gradient-to-b from-transparent via-[var(--color-primary)] to-transparent opacity-20 animate-scanline pointer-events-none"></div>
-            
-            <div class="w-16 h-16 rounded-full border-4 border-[var(--color-border)] border-t-[var(--color-primary)] border-b-[var(--color-secondary)] animate-spin shadow-[0_0_15px_var(--color-primary)]"></div>
-            
-            <div class="text-center">
-              <h2 class="text-xl font-heading font-black text-[var(--color-primary)] tracking-widest drop-shadow-[0_0_8px_var(--color-primary)] animate-pulse-fast">{t('ui.analyzing')}</h2>
-              <p class="text-xs text-[var(--color-muted-foreground)] mt-2 font-mono uppercase tracking-widest">{t('ui.validating')}</p>
-            </div>
-            
-            <div class="w-full h-1 bg-[var(--color-border)] mt-2">
-              <div class="h-full bg-[var(--color-primary)] shadow-[0_0_10px_var(--color-primary)]" style="width: 100%; animation: pulse-fast 0.5s infinite alternate;"></div>
-            </div>
-          </div>
-        </div>
-      {/if}
     </div>
   {/if}
 </main>
