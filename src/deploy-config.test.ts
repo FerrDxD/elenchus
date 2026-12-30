@@ -32,9 +32,15 @@ describe('vercel.json cache headers', () => {
 
 describe('index.html skeleton failsafe', () => {
   it('replaces a never-mounted skeleton with a reload prompt', () => {
-    expect(indexHtml).toContain("querySelector('.skl')");
+    expect(indexHtml).toContain('!window.__elenchusMounted');
     expect(indexHtml).toContain('Aplikasi gagal dimuat');
     expect(indexHtml).toContain('Date.now()');
+  });
+
+  it('clears the inline skeleton and marks mounted before the failsafe can fire', () => {
+    const mainTs = readFileSync(join(ROOT, 'src', 'main.ts'), 'utf8');
+    expect(mainTs).toContain("target.innerHTML = ''");
+    expect(mainTs).toContain('__elenchusMounted = true');
   });
 
   it('captures boot errors before the module script runs', () => {

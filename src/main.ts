@@ -5,8 +5,12 @@ import { initPerfMonitoring } from './lib/perf'
 
 initPerfMonitoring()
 
+const target = document.getElementById('app')!
+// Svelte 5 appends to the target; clear the inline skeleton explicitly.
+target.innerHTML = ''
 const app = mount(App, {
-  target: document.getElementById('app')!,
+  target,
 })
+;(window as unknown as { __elenchusMounted?: boolean }).__elenchusMounted = true
 
 export default app

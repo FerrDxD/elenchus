@@ -51,7 +51,7 @@
       // eternal skeleton — say so and offer a reload.
       setTimeout(function () {
         var app = document.getElementById('app');
-        if (app && app.querySelector('.skl')) {
+        if (app && !window.__elenchusMounted) {
           var errs = (window.__elenchusErrors || []).join('\n');
           app.innerHTML =
             '<div class="skl" role="alert"><div class="skl-box">' +
