@@ -1,5 +1,23 @@
 @import "tailwindcss";
 
+/* Self-hosted variable fonts (latin subset, woff2): one file per family
+   serves every weight used, instead of 5 static files from Google Fonts.
+   font-display: swap keeps text visible while the font loads. */
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('/fonts/jetbrains-mono.woff2') format('woff2');
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Orbitron';
+  src: url('/fonts/orbitron.woff2') format('woff2');
+  font-weight: 500 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   --color-primary: #EC4899;
   --color-on-primary: #000000;

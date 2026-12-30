@@ -1,16 +1,38 @@
 <!doctype html>
-<html lang="en">
+<html lang="id">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Elenchus — simulasi protokol logika: hubungkan gerbang logika dan pecahkan setiap stage." />
     <title>elenchus-app</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Orbitron:wght@500;700;900&display=swap" rel="stylesheet">
+    <!-- Self-hosted fonts (one variable woff2 per family), preloaded with
+         high priority: they are on the critical path for first text paint. -->
+    <link rel="preload" href="/fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin fetchpriority="high" />
+    <link rel="preload" href="/fonts/orbitron.woff2" as="font" type="font/woff2" crossorigin fetchpriority="high" />
+    <style>
+      /* Inline skeleton: shown instantly, before any JS/CSS bundle arrives,
+         so first paint is a frame of the app instead of a blank page.
+         Svelte mount replaces #app contents, removing this automatically. */
+      .skl { min-height: 100dvh; background: #0f172a; color: #f8fafc; font-family: ui-monospace, monospace; padding: 4rem 2rem; box-sizing: border-box; }
+      .skl-box { max-width: 64rem; margin: 2.5rem auto; border: 1px solid #334155; background: #111827; padding: 2.5rem; }
+      .skl-bar { height: 1rem; background: #1e293b; margin: 0 0 1rem; animation: skl-pulse 1.2s ease-in-out infinite; }
+      .skl-title { height: 3rem; width: 55%; background: #1e293b; margin-bottom: 1.5rem; animation: skl-pulse 1.2s ease-in-out infinite; }
+      @keyframes skl-pulse { 0%,100% { opacity: .45; } 50% { opacity: 1; } }
+      @media (prefers-reduced-motion: reduce) { .skl-bar, .skl-title { animation: none; } }
+    </style>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app">
+      <div class="skl" role="status" aria-busy="true" aria-label="Memuat aplikasi">
+        <div class="skl-box">
+          <div class="skl-title"></div>
+          <div class="skl-bar" style="width:80%"></div>
+          <div class="skl-bar" style="width:65%"></div>
+          <div class="skl-bar" style="width:72%"></div>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
